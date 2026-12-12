@@ -1,0 +1,57 @@
+name: Import initial source package
+on:
+  push:
+    branches: [main]
+    paths: ['ha-omnibattery-tools-v1.1.0.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify and unpack source
+        run: |
+          echo '5d009766a692c5cf49b9aaffa2f5713ab031acded86c61b5a98b9991a23b22ac  ha-omnibattery-tools-v1.1.0.zip' | sha256sum -c -
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          with ZipFile('ha-omnibattery-tools-v1.1.0.zip') as z:
+              for item in z.infolist():
+                  p=Path(item.filename)
+                  assert not p.is_absolute() and '..' not in p.parts
+                  assert p.parts[0] in ('custom_components','tests','.github','.gitignore','README.md','CHANGELOG.md','hacs.json')
+                  if p.parts[0]=='.github':
+                      assert str(p)=='.github/workflows/test.yml'
+                      continue
+                  if p.exists():
+                      assert p.is_file() and p.read_bytes()==z.read(item), f'Existing file differs: {p}'
+                  else:
+                      p.parent.mkdir(parents=True,exist_ok=True)
+                      p.write_bytes(z.read(item))
+          PY
+      - name: Test source
+        run: |
+          python -m pip install PyYAML Jinja2
+          python -m compileall -q custom_components
+          python -m unittest discover -s tests -v
+      - name: Publish source commit
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add custom_components tests README.md CHANGELOG.md hacs.json .gitignore
+          git rm ha-omnibattery-tools-v1.1.0.zip
+          git commit -m 'Import OmniBattery Tools 1.1.0 release candidate'
+          git push origin HEAD:main
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v1.1.0 --target "$(git rev-parse HEAD)" --title 'OmniBattery Tools v1.1.0' --notes-file CHANGELOG.md --prerelease
