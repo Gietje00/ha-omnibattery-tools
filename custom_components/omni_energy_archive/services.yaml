@@ -1,0 +1,15 @@
+import_history:
+  name: Historie importeren
+  description: Lees het oude Recorder-logboek opnieuw uit zonder het te wijzigen.
+recalculate:
+  name: Historie herberekenen
+  description: Herbereken de vier kostenscenario's vanuit de originele metingen.
+backup:
+  name: Back-up maken
+  description: Maak een consistente SQLite-back-up.
+export_csv:
+  name: CSV exporteren
+  description: Exporteer metingen, tarieven, resultaten en instellingen.
+prepare_dashboard:
+  name: Dashboardvoorstel maken
+  description: Maak een kopie van het bestaande OmniBattery-dashboard met compatibiliteitsaanpassingen. Wijzigt het actieve dashboard niet.

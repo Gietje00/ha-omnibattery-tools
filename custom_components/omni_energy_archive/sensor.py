@@ -1,0 +1,213 @@
+"""Home Assistant adapter: all database IO runs in the executor."""
+import asyncio
+import logging
+import time
+from dataclasses import fields
+from datetime import datetime, timedelta
+from pathlib import Path
+
+from homeassistant.components.sensor import SensorEntity, PLATFORM_SCHEMA as SENSOR_PLATFORM_SCHEMA
+from homeassistant.helpers.event import async_track_time_interval, async_track_state_change_event
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import callback
+from homeassistant.exceptions import HomeAssistantError
+
+from .engine import Archive, Settings, LEDGER, PRICE_IDS, number
+from .maintenance import prepare_base
+from homeassistant.util import dt as dt_util
+from homeassistant.helpers.service import async_register_admin_service
+
+_LOGGER=logging.getLogger(__name__)
+DOMAIN='omni_energy_archive'
+PLATFORM_SCHEMA=SENSOR_PLATFORM_SCHEMA
+
+class ArchiveSensor(SensorEntity):
+    _attr_should_poll=False
+    _unrecorded_attributes=frozenset({'points','periods'})
+    def __init__(self,key,name,unit=None):
+        self.key=key
+        self.entity_id='sensor.omni_archief_'+key
+        self._attr_unique_id='omni_archive_v1_'+key
+        self._attr_name='Omni archief '+name
+        self._attr_native_unit_of_measurement=unit
+        self._attr_native_value=None
+        self._attr_extra_state_attributes={}
+    @callback
+    def publish(self,value,attrs=None):
+        self._attr_native_value=value
+        self._attr_extra_state_attributes=attrs or {}
+        if self.hass is not None: self.async_write_ha_state()
+
+async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
+    if DOMAIN in hass.data: return
+    base=await hass.async_add_executor_job(prepare_base, Path(hass.config.path()))
+    recorder=Path(hass.config.path('home-assistant_v2.db'))
+    zone=hass.config.time_zone or 'Europe/Amsterdam'
+    archive=await hass.async_add_executor_job(Archive,base/'energy.sqlite3',zone)
+    sensors={}
+    def add(key,name,unit=None): sensors[key]=ArchiveSensor(key,name,unit)
+    add('status','status'); add('virtuele_soc','virtuele SOC','%'); add('compatibiliteit','compatibiliteit')
+    periods=('vandaag','week','maand','jaar','totaal')
+    keys=('dynamisch_met','dynamisch_zonder','vast_met','vast_zonder','besparing_accu','besparing_contract','besparing_totaal','besparing_contract_zonder','gecorrigeerd','virtueel_gecorrigeerd')
+    for period in periods:
+        for key in keys: add(key+'_'+period,key.replace('_',' ')+' '+period,'EUR')
+    for group in ('vandaag','dag','week','maand','jaar'):
+        for i,key in enumerate(keys[:4]): add('grafiek_'+group+'_'+key,'grafiek '+group+' '+key,'EUR')
+    for group in ('dag','maand'):
+        for key in ('besparing_accu','besparing_contract_zonder','besparing_totaal'): add('grafiek_'+group+'_'+key,'grafiek '+group+' '+key,'EUR')
+    async_add_entities(list(sensors.values()))
+    lock=asyncio.Lock(); pending=[]; migration_error=None; backup_day=None; last_report=0; stopping=False
+    hass.data[DOMAIN]=archive
+
+    def read_settings():
+        if not hass.states.is_state('input_boolean.omni_archief_ingesteld','on'): return Settings()
+        values={}
+        for f in fields(Settings):
+            state=hass.states.get('input_number.omni_archief_'+f.name)
+            n=number(state.state) if state else None
+            if n is None: raise ValueError('Instelling ontbreekt: '+f.name)
+            values[f.name]=n
+        return Settings(**values).validate()
+
+    def snapshot(state=None):
+        state=state or hass.states.get(LEDGER)
+        if state is None: return None
+        ledger=state.attributes.get('ledger')
+        if not isinstance(ledger,dict): return None
+        row=dict(ledger); ts=number(row.get('ts'))
+        if ts is not None:
+            for entity,key in zip(PRICE_IDS,('_archive_buy','_archive_sell')):
+                price=hass.states.get(entity)
+                if price is not None and price.last_updated.timestamp()<=ts and price.attributes.get('unit_of_measurement') in ('€/kWh','EUR/kWh'):
+                    row[key]=number(price.state)
+        return row
+
+    @callback
+    def on_ledger(event):
+        if stopping: return
+        state=event.data.get('new_state')
+        if state is not None:
+            row=snapshot(state)
+            if row:
+                pending.append(row)
+                if len(pending)>240: del pending[:-240]
+
+    unsub=async_track_state_change_event(hass,[LEDGER],on_ledger)
+    def read_tariffs():
+        rows=[]; now=time.time()
+        for entity,side in zip(PRICE_IDS,('buy','sell')):
+            state=hass.states.get(entity)
+            if state is None or state.attributes.get('unit_of_measurement') not in ('€/kWh','EUR/kWh'): continue
+            for key in ('raw_today','raw_tomorrow'):
+                for r in state.attributes.get(key) or []:
+                    if not isinstance(r,dict): continue
+                    start=dt_util.parse_datetime(str(r.get('start',''))); end=dt_util.parse_datetime(str(r.get('end',''))); val=number(r.get('value'))
+                    if start and end and start.tzinfo and end.tzinfo and val is not None:
+                        # Never retrospectively replace a price observed after its interval.
+                        if end.timestamp()>now: rows.append((start.timestamp(),end.timestamp(),side,val,now))
+        return rows
+    def work(rows, settings, operation, now, report, auto_backup, tariffs):
+        nonlocal migration_error,backup_day
+        if operation in ('import','startup'):
+            try: archive.migrate(recorder,incremental=operation=='startup'); migration_error=None
+            except Exception as exc: migration_error=str(exc); _LOGGER.warning('Omni archive migration: %s',exc)
+        archive.ingest_many(rows, tariffs=tariffs)
+        if operation in ('import','startup','backup') and rows: archive.ingest(rows[-1],snapshot=True)
+        # first upgrade creates a consistent backup before the algorithm rebuild.
+        if operation=='startup':
+            archive.backup(base/'backups',now); backup_day=datetime.fromtimestamp(now,archive.zone).date().isoformat()
+        archive.recalculate(settings,force=operation=='recalculate')
+        day=datetime.fromtimestamp(now,archive.zone).date().isoformat()
+        if operation=='backup' or (auto_backup and backup_day!=day):
+            if rows: archive.ingest(rows[-1],snapshot=True)
+            archive.backup(base/'backups',now); backup_day=day
+        if operation=='export': archive.export(base/'export')
+        return archive.report(now) if report else None
+
+    async def run(operation='tick',force_report=False,auto_backup=True):
+        nonlocal last_report
+        async with lock:
+            try: settings=read_settings()
+            except Exception as exc:
+                rows=list(pending); pending.clear()
+                current=snapshot()
+                if current: rows.append(current)
+                try:
+                    await hass.async_add_executor_job(archive.ingest_many,rows,False,read_tariffs())
+                except Exception:
+                    pending[:0]=rows
+                    del pending[:-240]
+                    _LOGGER.exception('Omni archive ingest failed')
+                sensors['status'].publish('instellingen ongeldig',{'error':str(exc)})
+                if operation!='tick': raise HomeAssistantError(str(exc)) from exc
+                return
+            rows=list(pending); pending.clear()
+            current=snapshot()
+            if current: rows.append(current)
+            now=time.time(); report=force_report or now-last_report>=300
+            try:
+                data=await hass.async_add_executor_job(work,rows,settings,operation,now,report,auto_backup,read_tariffs() if report or operation in ('startup','import') else ())
+            except Exception as exc:
+                pending[:0]=rows
+                del pending[:-240]
+                sensors['status'].publish('fout',{'error':str(exc)})
+                _LOGGER.exception('Omni archive operation failed'); raise HomeAssistantError(str(exc)) from exc
+            if data is None: return
+            last_report=now
+            for period,p in data['periods'].items():
+                vals=p['costs']+[p[x] for x in ('saving_battery','saving_contract','saving_total','saving_contract_without','corrected','virtual_corrected')]
+                for key,val in zip(keys,vals): sensors[key+'_'+period].publish(val)
+            for group,points in data['graphs'].items():
+                for i,key in enumerate(keys[:4]):
+                    series=[[row[0],row[i+1]] for row in points]
+                    value=next((x[1] for x in reversed(series) if x[1] is not None),None)
+                    sensors['grafiek_'+group+'_'+key].publish(value,{'points':series})
+            for group in ('dag','maand'):
+                for key,ix,jx in [('besparing_accu',2,1),('besparing_contract_zonder',4,2),('besparing_totaal',4,1)]:
+                    series=[[row[0],round(row[ix]-row[jx],3) if row[ix] is not None and row[jx] is not None else None] for row in data['graphs'][group]]
+                    sensors['grafiek_'+group+'_'+key].publish(next((x[1] for x in reversed(series) if x[1] is not None),None),{'points':series})
+            sensors['virtuele_soc'].publish(data['virtual_soc'])
+            required=[*PRICE_IDS, LEDGER, 'sensor.omnibattery_daily_operation_timeline','binary_sensor.omnibattery_discharge_reserve_status','button.omnibattery_reevaluate_dynamic_pricing']
+            missing=[x for x in required if hass.states.get(x) is None or hass.states.get(x).state in ('unknown','unavailable')]
+            pred=hass.states.get('binary_sensor.omnibattery_predictive_charging_active')
+            tl=hass.states.get('sensor.omnibattery_daily_operation_timeline')
+            def read_value(entity):
+                state=hass.states.get(entity); return number(state.state) if state else None
+            archive_cost=data['periods']['vandaag']['costs'][0]
+            standard_cost=read_value('sensor.omnibattery_daily_cost')
+            standard_solar=read_value('sensor.omnibattery_daily_solar_energy')
+            projection=tl.attributes.get('extended_projection') if tl else None
+            fields=sorted(projection[0]) if isinstance(projection,list) and projection and isinstance(projection[0],dict) else []
+            sensors['compatibiliteit'].publish('controleren' if missing or not pred or not pred.attributes.get('evaluation_time') else 'ok',{'missing':missing,'evaluation_time':pred.attributes.get('evaluation_time') if pred else None,'timeline_schema':tl.attributes.get('schema_version') if tl else None,'archive_tariffs':data['tariff_slots'],'projection_fields':fields,'standard_cost':standard_cost,'archive_cost':archive_cost,'cost_difference':round(archive_cost-standard_cost,4) if archive_cost is not None and standard_cost is not None else None,'standard_solar_kwh':standard_solar,'archive_solar_kwh':data['solar_today_kwh'],'archive_solar_coverage_h':data['solar_coverage_hours'],'solar_difference_kwh':round(standard_solar-data['solar_today_kwh'],4) if standard_solar is not None and data['solar_today_kwh'] is not None else None,'power_observations':data['power_observations']})
+            status='ok' if data['count'] and data['last'] and now-data['last']<=150 else 'geen actuele metingen'
+            if migration_error: status='import niet compleet'
+            elif status=='ok' and data['periods']['totaal']['missing_hours']: status='meetgaten aanwezig'
+            elif status=='ok' and not data['migration'].get('read'): status='geen oude logboekhistorie gevonden'
+            sensors['status'].publish(status,{'first':datetime.fromtimestamp(data['first'],archive.zone).isoformat() if data['first'] else None,'last':datetime.fromtimestamp(data['last'],archive.zone).isoformat() if data['last'] else None,'samples':data['count'],'size_mb':round(data['size_bytes']/1048576,2),'migration':data['migration'],'migration_error':migration_error,'backup':data['backup'],'export':data['export'],'periods':data['periods'],'tariff_slots':data['tariff_slots'],'power_observations':data['power_observations']})
+
+    async def tick(_now):
+        if not stopping:
+            try: await run()
+            except HomeAssistantError: pass
+    timer=async_track_time_interval(hass,tick,timedelta(seconds=30))
+    async def start(_event=None):
+        try: await run('startup',True)
+        except HomeAssistantError: pass
+    async def stop(_event):
+        nonlocal stopping
+        stopping=True; unsub(); timer()
+        try: await run(force_report=False,auto_backup=False)
+        except HomeAssistantError: pass
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP,stop)
+    if hass.is_running: hass.async_create_task(start())
+    else: hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED,start)
+    for service,operation in [('import_history','import'),('recalculate','recalculate'),('backup','backup'),('export_csv','export')]:
+        def handler_factory(op):
+            async def handler(call): await run(op,True)
+            return handler
+        async_register_admin_service(hass,DOMAIN,service,handler_factory(operation))
+
+    async def prepare_dashboard(call):
+        from .dashboard import export_dashboard
+        await hass.async_add_executor_job(export_dashboard,Path(hass.config.path()))
+    async_register_admin_service(hass,DOMAIN,'prepare_dashboard',prepare_dashboard)
