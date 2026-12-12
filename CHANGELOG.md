@@ -1,3 +1,12 @@
+# 1.1.1 – dashboard en meetkwaliteit (releasekandidaat)
+
+- Correcte projectievelden, SOC op einde kwartier, acties met onbekende perioden, dubbele reservekaarten en oude patchinstructies verwijderd.
+- Beheertabblad en expliciete admin-acties voor dashboardupdate, herstel en bestandscontrole. Back-up vóór opslaan; herstel weigert gewijzigde configuratie.
+- Tariefvalidatie van volledige lokale dag, inclusief 23/25-uurs dagen; extra onafhankelijke meetcontrole en meetgatenoverzicht.
+- Optionele Open-Meteo GHI-schatting bij ontbrekende primaire prognose, alleen na inschakelen en PV-configuratie; geen wijziging van accusturing.
+- Geen wijziging van historische berekeningsformules of ruwe records. Recorder-advies en minder grote diagnostische attributen; geen automatische Recorder-configuratie.
+- Instellingen blijven bestaande YAML-helpers (geen config-flow). Kosten-/PV-verschillen worden gekwantificeerd maar niet automatisch gecorrigeerd. Historische meetgaten worden niet verzonnen of opgevuld. Praktijktest van nieuwe Lovelace-acties nodig.
+
 # 1.1.0 – eerste HACS-kandidaat
 
 - Bestaand domein en unieke sensor-ID's behouden.

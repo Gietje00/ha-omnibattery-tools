@@ -288,6 +288,19 @@ class Archive:
                         elapsed=max(0,row[0]-max(previous[0],day_start));solar_today+=previous[2]*elapsed/3600;solar_seconds+=elapsed
                 previous=row
             return {'solar_today_kwh':round(solar_today,4) if solar_seconds else None,'solar_coverage_hours':round(solar_seconds/3600,3),'periods':periods,'graphs':graphs,'first':first,'last':last,'count':count,'migration':self.get(db,'migration',{}),'backup':self.get(db,'backup'), 'export':self.get(db,'export'), 'virtual_soc':round(self.get(db,'virtual_energy',0)/self.get(db,'settings',{'capacity':8})['capacity']*100,2),'tariff_slots':db.execute('SELECT count(*) FROM tariff_slots').fetchone()[0], 'power_observations':db.execute('SELECT count(*) FROM power_observations').fetchone()[0], 'size_bytes':sum(p.stat().st_size for p in (self.path,Path(str(self.path)+'-wal')) if p.exists())}
+    def measurement_checks(self, now):
+        from .checks import gap_episodes
+        day=datetime.fromtimestamp(now,self.zone).replace(hour=0,minute=0,second=0,microsecond=0).timestamp()
+        with closing(self.connect()) as db:
+            gaps=gap_episodes(db.execute('SELECT start,end,missing FROM results ORDER BY start'))
+            energy=dict.fromkeys(('import_kwh','export_kwh','load_kwh','solar_kwh'),0.0)
+            sec=0.0; prev=None
+            for row in db.execute('SELECT ts,grid,load,pv FROM power_observations WHERE ts>=? AND ts<=? ORDER BY ts',(day-MAX_GAP,now)):
+                if prev and 0<row[0]-prev[0]<=MAX_GAP:
+                    dt=max(0,row[0]-max(day,prev[0])); sec+=dt
+                    for k,v in zip(energy,(max(prev[1],0),max(-prev[1],0),prev[2],prev[3])):energy[k]+=v*dt/3600
+                prev=row
+            return {'gaps':gaps,'independent_power_today':{k:round(v,4) if sec else None for k,v in energy.items()},'independent_coverage_h':round(sec/3600,3)}
     def backup(self, directory, now):
         directory=Path(directory); directory.mkdir(parents=True,exist_ok=True)
         name='archive-'+datetime.fromtimestamp(now,self.zone).strftime('%Y%m%d-%H%M%S')+'.sqlite3'

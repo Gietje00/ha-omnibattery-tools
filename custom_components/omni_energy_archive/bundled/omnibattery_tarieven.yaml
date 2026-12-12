@@ -117,13 +117,27 @@ template:
         {{ ns.rows | sort(attribute='start') }}
       tomorrow_valid: |-
         {% set rows = state_attr('sensor.meterkast_dynamische_stroomprijs', 'raw_tomorrow') or [] %}
-        {% set ns = namespace(n=0) %}
-        {% for r in rows if r is mapping %}
-          {% set s = as_datetime(r.get('start'), none) %}
-          {% set e = as_datetime(r.get('end'), none) %}
-          {% if s is not none and e is not none and s.tzinfo is not none and e.tzinfo is not none and as_timestamp(e) > as_timestamp(s) and as_local(s).date() == (now() + timedelta(days=1)).date() and is_number(r.get('value')) %}{% set ns.n = ns.n + 1 %}{% endif %}
+        {% set lo = as_timestamp(today_at('00:00') + timedelta(days=1)) %}
+        {% set hi = as_timestamp(today_at('00:00') + timedelta(days=2)) %}
+        {% set ns = namespace(slots=[], bad=false, cursor=lo) %}
+        {% for r in rows %}
+          {% if r is mapping %}
+            {% set s = as_datetime(r.get('start'), none) %}
+            {% set e = as_datetime(r.get('end'), none) %}
+            {% if s is not none and e is not none and s.tzinfo is not none and e.tzinfo is not none and is_number(r.get('value')) %}
+              {% set a = as_timestamp(s) %}
+              {% set b = as_timestamp(e) %}
+              {% if a >= lo and b <= hi and b-a == 900 and (a-lo)%900 == 0 %}
+                {% set ns.slots = ns.slots + [a] %}
+              {% else %}{% set ns.bad = true %}{% endif %}
+            {% else %}{% set ns.bad = true %}{% endif %}
+          {% else %}{% set ns.bad = true %}{% endif %}
         {% endfor %}
-        {{ ns.n > 0 }}
+        {% for a in ns.slots | sort %}
+          {% if a != ns.cursor %}{% set ns.bad = true %}{% endif %}
+          {% set ns.cursor = a + 900 %}
+        {% endfor %}
+        {{ not ns.bad and ns.cursor == hi and ns.slots|count == (hi-lo)/900 }}
       price_in_cents: |-
         {{ false }}
       unit: kWh
@@ -181,13 +195,27 @@ template:
         {{ ns.rows | sort(attribute='start') }}
       tomorrow_valid: |-
         {% set rows = state_attr('sensor.meterkast_dynamische_stroomprijs', 'raw_tomorrow') or [] %}
-        {% set ns = namespace(n=0) %}
-        {% for r in rows if r is mapping %}
-          {% set s = as_datetime(r.get('start'), none) %}
-          {% set e = as_datetime(r.get('end'), none) %}
-          {% if s is not none and e is not none and s.tzinfo is not none and e.tzinfo is not none and as_timestamp(e) > as_timestamp(s) and as_local(s).date() == (now() + timedelta(days=1)).date() and is_number(r.get('value')) %}{% set ns.n = ns.n + 1 %}{% endif %}
+        {% set lo = as_timestamp(today_at('00:00') + timedelta(days=1)) %}
+        {% set hi = as_timestamp(today_at('00:00') + timedelta(days=2)) %}
+        {% set ns = namespace(slots=[], bad=false, cursor=lo) %}
+        {% for r in rows %}
+          {% if r is mapping %}
+            {% set s = as_datetime(r.get('start'), none) %}
+            {% set e = as_datetime(r.get('end'), none) %}
+            {% if s is not none and e is not none and s.tzinfo is not none and e.tzinfo is not none and is_number(r.get('value')) %}
+              {% set a = as_timestamp(s) %}
+              {% set b = as_timestamp(e) %}
+              {% if a >= lo and b <= hi and b-a == 900 and (a-lo)%900 == 0 %}
+                {% set ns.slots = ns.slots + [a] %}
+              {% else %}{% set ns.bad = true %}{% endif %}
+            {% else %}{% set ns.bad = true %}{% endif %}
+          {% else %}{% set ns.bad = true %}{% endif %}
         {% endfor %}
-        {{ ns.n > 0 }}
+        {% for a in ns.slots | sort %}
+          {% if a != ns.cursor %}{% set ns.bad = true %}{% endif %}
+          {% set ns.cursor = a + 900 %}
+        {% endfor %}
+        {{ not ns.bad and ns.cursor == hi and ns.slots|count == (hi-lo)/900 }}
       price_in_cents: |-
         {{ false }}
       unit: kWh

@@ -77,3 +77,6 @@ HACS vervangt alleen `custom_components/omni_energy_archive`; database, exports,
 ## 7. Tests
 
 `python -m pip install PyYAML Jinja2` en `python -m unittest discover -s tests -v`. Node 22 controleert grafiek-JavaScript. De lokale echte-database-regressie is optioneel via `OMNI_TEST_DB=/absoluut/pad/energy.sqlite3`; de database hoort niet in Git. HA Core-configuratiecheck en praktijktest zijn nog vereist. Zie CHANGELOG voor resterende grenzen.
+
+## 1.1.1
+Na HACS-update en herstart: maak eerst een dashboardvoorstel via de bestaande actie. Na controle kan een beheerder `omni_energy_archive.apply_dashboard` uitvoeren; `restore_dashboard` herstelt alleen als de huidige configuratie overeenkomt met de laatst toegepaste versie. Bij incompatibele HA-versies: gebruik de handmatige voorstelroute. Geen rechtstreekse .storage-wijziging. Open-Meteo is opt-in en gebruikt HA-locatie; stel PV-capaciteit en modelrendement in. De fallback is indicatief en wordt niet automatisch aan upstream accusturing gekoppeld. De bestaande instellingen blijven via het dashboard beheersbaar. Meetcontrole toont onafhankelijke meetdekking en de timeline-waarden, niet een automatisch gerepareerde factuur. Recorder-configuratie wordt niet automatisch aangepast.

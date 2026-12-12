@@ -3,7 +3,7 @@ import asyncio
 import logging
 import time
 from dataclasses import fields
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from homeassistant.components.sensor import SensorEntity, PLATFORM_SCHEMA as SENSOR_PLATFORM_SCHEMA
@@ -23,7 +23,7 @@ PLATFORM_SCHEMA=SENSOR_PLATFORM_SCHEMA
 
 class ArchiveSensor(SensorEntity):
     _attr_should_poll=False
-    _unrecorded_attributes=frozenset({'points','periods'})
+    _unrecorded_attributes=frozenset({'points','periods','recent_gaps','projection_fields','forecast_rows','independent_power_today','timeline_totals'})
     def __init__(self,key,name,unit=None):
         self.key=key
         self.entity_id='sensor.omni_archief_'+key
@@ -47,6 +47,7 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     sensors={}
     def add(key,name,unit=None): sensors[key]=ArchiveSensor(key,name,unit)
     add('status','status'); add('virtuele_soc','virtuele SOC','%'); add('compatibiliteit','compatibiliteit')
+    for key in ('meetcontrole','tariefcontrole','zonnefallback','dashboardbeheer'): add(key,key)
     periods=('vandaag','week','maand','jaar','totaal')
     keys=('dynamisch_met','dynamisch_zonder','vast_met','vast_zonder','besparing_accu','besparing_contract','besparing_totaal','besparing_contract_zonder','gecorrigeerd','virtueel_gecorrigeerd')
     for period in periods:
@@ -122,7 +123,7 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
             if rows: archive.ingest(rows[-1],snapshot=True)
             archive.backup(base/'backups',now); backup_day=day
         if operation=='export': archive.export(base/'export')
-        return archive.report(now) if report else None
+        return (archive.report(now) | {'measurement_checks':archive.measurement_checks(now)}) if report else None
 
     async def run(operation='tick',force_report=False,auto_backup=True):
         nonlocal last_report
@@ -179,6 +180,21 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
             projection=tl.attributes.get('extended_projection') if tl else None
             fields=sorted(projection[0]) if isinstance(projection,list) and projection and isinstance(projection[0],dict) else []
             sensors['compatibiliteit'].publish('controleren' if missing or not pred or not pred.attributes.get('evaluation_time') else 'ok',{'missing':missing,'evaluation_time':pred.attributes.get('evaluation_time') if pred else None,'timeline_schema':tl.attributes.get('schema_version') if tl else None,'archive_tariffs':data['tariff_slots'],'projection_fields':fields,'standard_cost':standard_cost,'archive_cost':archive_cost,'cost_difference':round(archive_cost-standard_cost,4) if archive_cost is not None and standard_cost is not None else None,'standard_solar_kwh':standard_solar,'archive_solar_kwh':data['solar_today_kwh'],'archive_solar_coverage_h':data['solar_coverage_hours'],'solar_difference_kwh':round(standard_solar-data['solar_today_kwh'],4) if standard_solar is not None and data['solar_today_kwh'] is not None else None,'power_observations':data['power_observations']})
+            from .checks import validate_day, timeline_totals
+            today=datetime.fromtimestamp(now,archive.zone).date()
+            quality={}
+            for entity,side in zip(PRICE_IDS,('buy','sell')):
+                for key,day in [('raw_today',today),('raw_tomorrow',today+timedelta(days=1))]:
+                    quality[side+'_'+key]=validate_day(hass.states.get(entity).attributes.get(key) if hass.states.get(entity) else None,day,archive.zone)
+            sensors['tariefcontrole'].publish('ok' if all(x['complete'] for x in quality.values()) else 'onvolledig',quality)
+            check=data['measurement_checks']
+            sensors['meetcontrole'].publish('controleren' if check['gaps']['count'] or (standard_cost is not None and archive_cost is not None and abs(archive_cost-standard_cost)>.1) else 'ok',{
+                'recent_gaps':check['gaps']['recent'],'gap_count':check['gaps']['count'],'gap_hours':check['gaps']['hours'],
+                'independent_power_today':check['independent_power_today'],'independent_coverage_h':check['independent_coverage_h'],
+                'timeline_totals':timeline_totals(tl.attributes if tl else {}),'archive_cost':archive_cost,'standard_cost':standard_cost,
+                'archive_solar_kwh':data['solar_today_kwh'],'standard_solar_kwh':standard_solar,
+                'virtual_soc':data['virtual_soc'],'virtual_uncertain':data['periods']['totaal']['virtual_corrected'] is None,
+                'recorder_advice':'Behoud bronprijzen en kostenlogboek; grote afgeleide attributen worden niet opgenomen. Geen automatische wijziging van Recorder.'})
             status='ok' if data['count'] and data['last'] and now-data['last']<=150 else 'geen actuele metingen'
             if migration_error: status='import niet compleet'
             elif status=='ok' and data['periods']['totaal']['missing_hours']: status='meetgaten aanwezig'
@@ -211,3 +227,55 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
         from .dashboard import export_dashboard
         await hass.async_add_executor_job(export_dashboard,Path(hass.config.path()))
     async_register_admin_service(hass,DOMAIN,'prepare_dashboard',prepare_dashboard)
+
+    from .checks import solar_estimate
+    from homeassistant.helpers.aiohttp_client import async_get_clientsession
+    forecast_lock=asyncio.Lock()
+    async def refresh_solar(call=None):
+        async with forecast_lock:
+            if not hass.states.is_state('input_boolean.omni_tools_solar_enabled','on'):
+                sensors['zonnefallback'].publish('uitgeschakeld');return
+            primary=hass.states.get('sensor.zonnevoorspelling_totaal_resterend')
+            if primary and number(primary.state) is not None and primary.attributes.get('unit_of_measurement')=='kWh':
+                sensors['zonnefallback'].publish('primaire bron',{'remaining_kwh':number(primary.state)});return
+            try:
+                kwp=number(hass.states.get('input_number.omni_tools_pv_kwp').state)
+                factor=number(hass.states.get('input_number.omni_tools_pv_factor').state)
+                if kwp is None or factor is None or kwp<=0:raise ValueError('PV-capaciteit instellen')
+                session=async_get_clientsession(hass)
+                async with asyncio.timeout(15):
+                    async with session.get('https://api.open-meteo.com/v1/forecast',params={'latitude':hass.config.latitude,'longitude':hass.config.longitude,'hourly':'shortwave_radiation','timezone':'UTC','forecast_days':3}) as response:
+                        response.raise_for_status(); payload=await response.json()
+                now=datetime.now(timezone.utc); rows=solar_estimate(payload,kwp,factor,now)
+                if not rows:raise ValueError('Geen bruikbare prognose')
+                remaining=0.; tomorrow=0.
+                today=now.astimezone(archive.zone).date()
+                for r in rows:
+                    start=datetime.fromisoformat(r['start']);end=datetime.fromisoformat(r['end'])
+                    if start.astimezone(archive.zone).date()==today:remaining+=r['kwh']*max(0,(end-max(start,now)).total_seconds())/3600
+                    elif start.astimezone(archive.zone).date()==today+timedelta(days=1):tomorrow+=r['kwh']
+                sensors['zonnefallback'].publish('Open-Meteo schatting',{'remaining_kwh':round(remaining,3),'tomorrow_kwh':round(tomorrow,3),'forecast_rows':rows,'retrieved':now.isoformat(),'model':'GHI × kWp × factor; geen dakvlakmodel'})
+            except Exception as exc:
+                sensors['zonnefallback'].publish('niet beschikbaar',{'error':type(exc).__name__})
+    async def solar_tick(_now):await refresh_solar()
+    solar_timer=async_track_time_interval(hass,solar_tick,timedelta(minutes=30))
+    @callback
+    def stop_solar(_event):solar_timer()
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP,stop_solar)
+    async_register_admin_service(hass,DOMAIN,'refresh_solar',refresh_solar)
+    if hass.is_running:hass.async_create_task(refresh_solar())
+    else:hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED,refresh_solar)
+    from .dashboard_manage import manage
+    dashboard_lock=asyncio.Lock()
+    def dashboard_handler(operation):
+        async def handler(call):
+            async with dashboard_lock:
+                try:
+                    result=await manage(hass,operation)
+                    sensors['dashboardbeheer'].publish('ok',result)
+                except Exception as exc:
+                    sensors['dashboardbeheer'].publish('fout',{'error':str(exc)})
+                    raise HomeAssistantError(str(exc)) from exc
+        return handler
+    for op in ('apply_dashboard','restore_dashboard','check_files'):
+        async_register_admin_service(hass,DOMAIN,op,dashboard_handler(op))

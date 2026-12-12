@@ -6,7 +6,7 @@ MISSING={'switch.omnibattery_discharge_reserve':'binary_sensor.omnibattery_disch
 REMOVED={'number.omnibattery_discharge_reserve_min_saving','number.omnibattery_capacity_protection_limit','input_boolean.omnibattery_goedkope_reserve','input_number.omnibattery_reserve_doel_soc','input_number.omnibattery_reserve_max_inkoopprijs','input_number.omnibattery_reserve_min_besparing','input_number.omnibattery_reserve_goedkoopste_deel'}
 SENSOR='sensor.omnibattery_daily_operation_timeline'
 # Explicitly only use a projected numeric SOC field; no calculated SOC from guessed energy.
-SOC_JS="""const a=entity.attributes||{}; if(a.stale===true)return []; const rows=a.extended_projection; if(!Array.isArray(rows))return []; const num=v=>v!==null&&v!==undefined&&String(v).trim()!==''&&Number.isFinite(Number(v))?Number(v):null; const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+1);const e=new Date(d);e.setDate(e.getDate()+1);return rows.flatMap(r=>{const t=Date.parse(r.start);const v=num(r.soc_pct??r.projected_soc_pct??r.soc_end_pct??r.soc??r.soc_end);return Number.isFinite(t)&&t>=d.getTime()&&t<e.getTime()&&v!==null&&v>=0&&v<=100?[[t,v]]:[];});"""
+SOC_JS="""const a=entity.attributes||{}; if(a.stale===true)return []; const rows=a.extended_projection; if(!Array.isArray(rows))return []; const num=v=>v!==null&&v!==undefined&&String(v).trim()!==''&&Number.isFinite(Number(v))?Number(v):null; const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+1);const e=new Date(d);e.setDate(e.getDate()+1);return rows.flatMap(r=>{const t=Date.parse(r.end);const v=num(r.soc_end_pct);return Number.isFinite(t)&&t>d.getTime()&&t<=e.getTime()&&v!==null&&v>=0&&v<=100?[[t,v]]:[];});"""
 GRID_JS="""const rows=entity.attributes.selected_hours; if(!Array.isArray(rows))return [];const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+1);const e=new Date(d);e.setDate(e.getDate()+1);return rows.flatMap(r=>{const t=Date.parse(r.start);return Number.isFinite(t)&&t>=d.getTime()&&t<e.getTime()?[[t,1]]:[];});"""
 
 def flow_js(key):
@@ -71,16 +71,21 @@ def patch(cfg, phone_path='/dashboard-telefoon/0'):
             if not exists(view,'Accupercentage · gepland'):
                 c=chart('Accupercentage · gepland',SENSOR,SOC_JS,'#65a30d');c['apex_config']['yaxis']={'min':0,'max':100};group.append(c)
                 notes.append('Morgen: SOC-curve toegevoegd; alleen bekende gepubliceerde waarden')
-            if not exists(view,'Accuacties · geplande netlaadkwartieren'):
+            if not exists(view,'Accuacties · geplande netlaadkwartieren') and not exists(view,'Accuacties · morgen'):
                 c=chart('Accuacties · geplande netlaadkwartieren','binary_sensor.omnibattery_predictive_charging_active',GRID_JS,'#16a34a','column');c['apex_config']['yaxis']={'min':0,'max':1,'show':False};group.append(c)
                 notes.append('Morgen: netlaadkwartieren uit selected_hours; geen verzonnen ontlaadplanning')
             if not exists(view,'Accuacties · geplande energie'):
-                c=chart('Accuacties · geplande energie',SENSOR,flow_js('grid_charge_kwh'),'#16a34a','column'); c['series'][0]['name']='Netladen';c['series'][0]['unit']='kWh'
-                for key,label,color in [('solar_charge_kwh','Zonneladen','#eab308'),('discharge_kwh','Ontladen','#3b82f6')]:
+                c=chart('Accuacties · geplande energie',SENSOR,flow_js('grid_to_battery_kwh'),'#16a34a','column'); c['series'][0]['name']='Netladen';c['series'][0]['unit']='kWh'
+                for key,label,color in [('solar_to_battery_kwh','Zonneladen','#eab308'),('discharge_from_battery_kwh','Ontladen','#3b82f6')]:
                     c['series'].append({'entity':SENSOR,'name':label,'type':'column','color':color,'unit':'kWh','extend_to':False,'show':{'legend_value':False,'in_header':False},'data_generator':flow_js(key)})
                 group.append(c); notes.append('Morgen: geplande energiestromen alleen indien expliciete velden aanwezig')
         if name=='diagnostiek' and not exists(view,'OmniBattery Tools · diagnose'):
             cards(view).append({'type':'entities','title':'OmniBattery Tools · diagnose','entities':['sensor.omni_archief_compatibiliteit','sensor.omni_archief_status','sensor.omni_laadplanning_status','sensor.omnibattery_daily_cost','sensor.omnibattery_kosten_met_vandaag','sensor.zendure_4000_round_trip_efficiency_total','number.omnibattery_round_trip_efficiency']})
+    if __package__:
+        from .dashboard_v2 import refine
+    else:
+        from dashboard_v2 import refine
+    cfg=refine(cfg,phone_path,notes,SOC_JS,flow_js)
     # report any complex JS, markdown, conditional or action references left untouched
     raw=json.dumps(cfg,ensure_ascii=False)
     for key in (*MISSING,*REMOVED):

@@ -13,3 +13,16 @@ export_csv:
 prepare_dashboard:
   name: Dashboardvoorstel maken
   description: Maak een kopie van het bestaande OmniBattery-dashboard met compatibiliteitsaanpassingen. Wijzigt het actieve dashboard niet.
+
+apply_dashboard:
+  name: Dashboard bijwerken
+  description: Maak een back-up en pas de beheerde dashboardcorrecties toe via Lovelace.
+restore_dashboard:
+  name: Dashboard herstellen
+  description: Herstel de vorige dashboardversie indien niet handmatig gewijzigd.
+check_files:
+  name: Bestanden controleren
+  description: Toon een niet-wijzigend migratieplan.
+refresh_solar:
+  name: Zonnefallback verversen
+  description: Vraag alleen bij opt-in en ontbrekende primaire bron een Open-Meteo schatting op.
