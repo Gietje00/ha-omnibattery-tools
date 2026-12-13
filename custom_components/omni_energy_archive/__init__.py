@@ -11,10 +11,10 @@ async def async_setup_entry(hass, entry):
     from homeassistant.const import Platform
     from .coordinator import setup_management
     await setup_management(hass,entry)
-    await hass.config_entries.async_forward_entry_setups(entry, [Platform.BUTTON, Platform.SENSOR])
+    await hass.config_entries.async_forward_entry_setups(entry, [Platform.BUTTON, Platform.BINARY_SENSOR])
     return True
 
 async def async_unload_entry(hass, entry):
     """Unloading management has no effect on the YAML archive."""
     from homeassistant.const import Platform
-    return await hass.config_entries.async_unload_platforms(entry, [Platform.BUTTON, Platform.SENSOR])
+    return await hass.config_entries.async_unload_platforms(entry, [Platform.BUTTON, Platform.BINARY_SENSOR])

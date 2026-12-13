@@ -58,7 +58,8 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
         for i,key in enumerate(keys[:4]): add('grafiek_'+group+'_'+key,'grafiek '+group+' '+key,'EUR')
     for group in ('dag','maand'):
         for key in ('besparing_accu','besparing_contract_zonder','besparing_totaal'): add('grafiek_'+group+'_'+key,'grafiek '+group+' '+key,'EUR')
-    async_add_entities(list(sensors.values()))
+    from .status_entities import StatusSensor
+    async_add_entities(list(sensors.values())+[StatusSensor(queue,key) for key in ('actie','stappenplan','geschiedenis','installatie')])
     lock=asyncio.Lock(); pending=[]; migration_error=None; backup_day=None; last_report=0; stopping=False
     hass.data[DOMAIN]=archive
 
@@ -171,7 +172,7 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
                     sensors['grafiek_'+group+'_'+key].publish(next((x[1] for x in reversed(series) if x[1] is not None),None),{'points':series})
             sensors['virtuele_soc'].publish(data['virtual_soc'])
             required=[*PRICE_IDS, LEDGER, 'sensor.omnibattery_daily_operation_timeline','binary_sensor.omnibattery_discharge_reserve_status','button.omnibattery_reevaluate_dynamic_pricing']
-            missing=[x for x in required if hass.states.get(x) is None or hass.states.get(x).state in ('unknown','unavailable')]
+            missing=[x for x in required if hass.states.get(x) is None or hass.states.get(x).state=='unavailable' or (not x.startswith('button.') and hass.states.get(x).state=='unknown')]
             pred=hass.states.get('binary_sensor.omnibattery_predictive_charging_active')
             tl=hass.states.get('sensor.omnibattery_daily_operation_timeline')
             def read_value(entity):
@@ -188,7 +189,9 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
             for entity,side in zip(PRICE_IDS,('buy','sell')):
                 for key,day in [('raw_today',today),('raw_tomorrow',today+timedelta(days=1))]:
                     quality[side+'_'+key]=validate_day(hass.states.get(entity).attributes.get(key) if hass.states.get(entity) else None,day,archive.zone)
-            sensors['tariefcontrole'].publish('ok' if all(x['complete'] for x in quality.values()) else 'onvolledig',quality)
+            from .checks import tariff_status
+            state,detail=tariff_status(quality)
+            sensors['tariefcontrole'].publish(state,{**quality,'uitleg':detail})
             check=data['measurement_checks']
             sensors['meetcontrole'].publish('controleren' if check['gaps']['count'] or (standard_cost is not None and archive_cost is not None and abs(archive_cost-standard_cost)>.1) else 'ok',{
                 'recent_gaps':check['gaps']['recent'],'gap_count':check['gaps']['count'],'gap_hours':check['gaps']['hours'],
@@ -196,6 +199,10 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
                 'timeline_totals':timeline_totals(tl.attributes if tl else {}),'archive_cost':archive_cost,'standard_cost':standard_cost,
                 'archive_solar_kwh':data['solar_today_kwh'],'standard_solar_kwh':standard_solar,
                 'virtual_soc':data['virtual_soc'],'virtual_uncertain':data['periods']['totaal']['virtual_corrected'] is None,
+                'virtual_solar_surplus':check.get('virtual_solar_surplus'),'virtual_explanation':'Vast met accu laadt alleen uit gemeten PV-overschot; bij ontbrekende gegevens blijft de simulatie onzeker.',
+                'cost_difference':round(archive_cost-standard_cost,4) if archive_cost is not None and standard_cost is not None else None,
+                'solar_difference_kwh':round(standard_solar-data['solar_today_kwh'],4) if standard_solar is not None and data['solar_today_kwh'] is not None else None,
+                'comparison_note':'Verschillende bronnen, tarieven of meetdekking; verschil is diagnostiek, geen automatische correctie.',
                 'recorder_advice':'Behoud bronprijzen en kostenlogboek; grote afgeleide attributen worden niet opgenomen. Geen automatische wijziging van Recorder.'})
             status='ok' if data['count'] and data['last'] and now-data['last']<=150 else 'geen actuele metingen'
             if migration_error: status='import niet compleet'
@@ -229,8 +236,8 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
         register(hass,queue,service,handler_factory(operation))
 
     async def prepare_dashboard(call):
-        from .dashboard import export_dashboard
-        result=await hass.async_add_executor_job(export_dashboard,Path(hass.config.path()))
+        from .dashboard_manage import prepare_dashboard_live
+        result=await prepare_dashboard_live(hass)
         sensors['dashboardbeheer'].publish('voorstel beschikbaar',{'proposal':result})
         return result
     register(hass,queue,'prepare_dashboard',prepare_dashboard)
@@ -293,7 +300,3 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     for op in ('apply_dashboard','restore_dashboard','check_files','archive_old_files'):
         register(hass,queue,op,dashboard_handler(op))
 
-async def async_setup_entry(hass,entry,async_add_entities):
-    from .status_entities import StatusSensor
-    queue=await get_queue(hass)
-    async_add_entities([StatusSensor(queue,key) for key in ('actie','stappenplan','geschiedenis')])

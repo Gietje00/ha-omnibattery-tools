@@ -25,7 +25,7 @@ def menu_summary(q):
 class ToolsOptions(config_entries.OptionsFlow):
     async def async_step_init(self,user_input=None):
         q=await get_queue(self.hass)
-        return self.async_show_menu(step_id="init",menu_options=["install","maintenance","status","history","dashboard","tariffs","battery","solar","automatic"],description_placeholders=menu_summary(q))
+        return self.async_show_menu(step_id="init",menu_options=["install","maintenance","status","history","dashboard","tariffs","battery","solar","automatic","sources","outage"],description_placeholders=menu_summary(q))
 
     def context_for_action(self):
         return Context(user_id=self.context.get("user_id"))
@@ -128,3 +128,42 @@ class ToolsOptions(config_entries.OptionsFlow):
             return self.async_create_entry(title="",data={**self.config_entry.options,**user_input})
         opt=self.config_entry.options
         return self.async_show_form(step_id="automatic",data_schema=vol.Schema({vol.Required("auto_backup",default=opt.get("auto_backup",True)):bool,vol.Required("auto_import",default=opt.get("auto_import",False)):bool,vol.Required("auto_dashboard",default=opt.get("auto_dashboard",False)):bool}))
+
+    async def async_step_sources(self,user_input=None):
+        from homeassistant.helpers.selector import EntitySelector,EntitySelectorConfig
+        from .setup_checks import SOURCES,source_id
+        q=await get_queue(self.hass)
+        errors={}
+        schema=vol.Schema({vol.Required(key,default=source_id(self.hass,key)):EntitySelector(EntitySelectorConfig(domain='sensor')) for key in SOURCES})
+        if user_input is not None:
+            try:
+                context=self.context_for_action();await admin(self.hass,context)
+                if q.busy:raise RuntimeError('Er loopt onderhoud.')
+                for key in SOURCES:
+                    if not self.hass.states.get('input_text.omni_tools_'+key+'_source'):
+                        raise RuntimeError('Packages installeren en herstarten.')
+                old={key:self.hass.states.get('input_text.omni_tools_'+key+'_source').state for key in SOURCES}
+                changed=[]
+                try:
+                    for key,value in user_input.items():
+                        await self.hass.services.async_call('input_text','set_value',{'entity_id':'input_text.omni_tools_'+key+'_source','value':value},blocking=True,context=context)
+                        changed.append(key)
+                except Exception:
+                    for key in reversed(changed):
+                        await self.hass.services.async_call('input_text','set_value',{'entity_id':'input_text.omni_tools_'+key+'_source','value':old[key]},blocking=True,context=context)
+                    raise
+                q.notify()
+                return await self.async_step_init()
+            except Exception:errors['base']='settings_failed'
+        return self.async_show_form(step_id='sources',data_schema=schema,errors=errors)
+
+    async def async_step_outage(self,user_input=None):
+        from .outage_options import schema,valid
+        opt=self.config_entry.options;errors={}
+        if user_input is not None:
+            await admin(self.hass,self.context_for_action())
+            if not valid(user_input):
+                errors['base']='invalid_limits'
+            else:
+                return self.async_create_entry(title='',data={**{k:v for k,v in opt.items() if not k.startswith('outage_')},**user_input})
+        return self.async_show_form(step_id='outage',data_schema=schema(opt),errors=errors)

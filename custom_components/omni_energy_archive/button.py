@@ -23,7 +23,7 @@ class ToolsButton(ButtonEntity):
         name="OmniBattery Tools",
         manufacturer="OmniBattery Tools",
         model="Energiearchief en beheer",
-        sw_version="1.1.3",
+        sw_version="1.1.4",
     )
 
     def __init__(self, action, queue):
@@ -67,5 +67,10 @@ class ToolsButton(ButtonEntity):
                 self.async_write_ha_state()
                 return
             self.confirm_until=0
+        if self.action.key in ("start_setup","start_maintenance","simulate_outage"):
+            await self.hass.services.async_call(DOMAIN,self.action.key,{},blocking=True,context=context)
+            self._attr_extra_state_attributes={"status":"Aangevraagd","last_result":"Zie live stappenplan of stroomstoringsgeschiedenis."}
+            self.async_write_ha_state()
+            return
         try:self.queue.submit(self.action.key,SimpleNamespace(context=context))
         except RuntimeError as exc:raise HomeAssistantError(str(exc)) from exc

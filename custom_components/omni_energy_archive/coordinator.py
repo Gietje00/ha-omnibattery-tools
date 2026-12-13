@@ -6,12 +6,12 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.helpers.event import async_track_time_interval
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, EVENT_HOMEASSISTANT_STARTED
 from datetime import timedelta,datetime,timezone
 from .queue import ActionQueue,INSTALL,MAINTENANCE
 from . import DOMAIN
 KEY=DOMAIN+"_coordinator"
-VERSION="1.1.3"
+VERSION="1.1.4"
 
 async def get_queue(hass):
     lock=hass.data.setdefault(KEY+"_lock",asyncio.Lock())
@@ -54,6 +54,43 @@ async def setup_management(hass,entry):
             await asyncio.sleep(1)
         raise HomeAssistantError("Geen nieuwe bevestigde evaluatietijd binnen 135 seconden.")
     queue.handlers["reevaluate"]=reevaluate
+    from .setup_checks import checks
+    from .bootstrap import install_packages
+    from .dashboard_bootstrap import ensure_dashboard
+    from pathlib import Path
+    async def packages(call):
+        if hass.states.get("sensor.omnibattery_kosten_logboek") is not None:
+            return {"message":"Actieve bestaande packages behouden","restart_required":False}
+        return await hass.async_add_executor_job(install_packages,Path(hass.config.path()))
+    async def validate(call):
+        rows=checks(hass); missing=[x["label"]+": "+x["detail"] for x in rows if x["required"] and not x["ok"]]
+        if missing:raise HomeAssistantError("; ".join(missing))
+        return "Alle vereiste bronnen en registratiecontroles geslaagd."
+    async def self_check(call):
+        rows=checks(hass); missing=[x["label"]+": "+x["detail"] for x in rows if not x["ok"]]
+        return {"message":"Controle voltooid","aandachtspunten":missing}
+    for key,handler in (("install_packages",packages),("validate_setup",validate),("self_check",self_check)):
+        register(hass,queue,key,handler)
+    def plan_service(name,keys):
+        async def handler(call):
+            await admin(hass,call.context)
+            try:queue.start_plan(name,keys,call)
+            except RuntimeError as exc:raise HomeAssistantError(str(exc)) from exc
+        return handler
+    for key,name,keys in (("start_setup","Installatie",INSTALL),("start_maintenance","Onderhoud",MAINTENANCE)):
+        async_register_admin_service(hass,DOMAIN,key,plan_service(name,keys))
+        entry.async_on_unload(lambda k=key:hass.services.async_remove(DOMAIN,k))
+    async def initial(_event=None):
+        try:
+            result=await ensure_dashboard(hass)
+            queue.results["_dashboard_bootstrap"]={"status":"Geslaagd","detail":str(result)}
+        except Exception as exc:
+            queue.results["_dashboard_bootstrap"]={"status":"Mislukt","detail":str(exc)}
+        await queue.persist()
+        if hass.states.get("sensor.omnibattery_kosten_logboek") is None and not queue.results.get("install_packages"):
+            queue.submit("install_packages",SimpleNamespace(context=Context()))
+    if hass.is_running:hass.async_create_task(initial())
+    else:entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED,initial))
     async def schedule(_now):
         if queue.busy or queue.closed or not hass.is_running:return
         opt=hass.config_entries.async_get_entry(entry.entry_id).options

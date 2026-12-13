@@ -28,6 +28,11 @@ ACTIONS = (
     Action("check_files", "Bestanden controleren", "mdi:folder-check"),
     Action("archive_old_files", "Oude bestanden archiveren", "mdi:archive-arrow-down"),
     Action("refresh_solar", "Zonneprognose verversen", "mdi:weather-sunny"),
+    Action("install_packages","Packages installeren","mdi:package-down"),
+    Action("start_setup","Installatieassistent starten","mdi:play-circle"),
+    Action("start_maintenance","Onderhoudsassistent starten","mdi:wrench"),
+    Action("self_check","Zelfdiagnose","mdi:check-decagram"),
+    Action("simulate_outage","Stroomstoring veilig simuleren","mdi:flask-outline"),
 )
 
 async def dispatch(hass, action, context, lock):

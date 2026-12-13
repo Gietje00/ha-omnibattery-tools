@@ -8,9 +8,9 @@ from datetime import datetime, timezone
 from .management import ACTIONS
 
 NAMES={a.key:a.name for a in ACTIONS}
-NAMES['settings']='Instellingen opslaan'
-INSTALL=("backup","check_files","prepare_dashboard","apply_dashboard","import_history","recalculate","reevaluate","backup")
-MAINTENANCE=("backup","check_files","import_history","recalculate")
+NAMES.update(settings='Instellingen opslaan',validate_setup='Configuratie valideren')
+INSTALL=("validate_setup","backup","check_files","prepare_dashboard","apply_dashboard","import_history","recalculate","reevaluate","backup","validate_setup")
+MAINTENANCE=("backup","check_files","import_history","recalculate","self_check")
 def stamp():
     return datetime.now(timezone.utc).isoformat()
 
@@ -24,6 +24,7 @@ class ActionQueue:
         self.results={}
         self.history=[]
         self.plan={}
+        self.last_install={}
         self.listeners=set()
         self.task=None
         self.closed=False
@@ -35,6 +36,8 @@ class ActionQueue:
         self.results=dict(data.get("results",{}))
         self.history=list(data.get("history",[]))[-100:]
         self.plan=dict(data.get("plan",{}))
+        self.last_install=dict(data.get("last_install",{}))
+        if not self.last_install and self.plan.get("name")=="Installatie" and self.plan.get("status")=="Geslaagd":self.last_install=copy.deepcopy(self.plan)
         for key,row in self.results.items():
             if row.get("status") in ("Wachtrij","Bezig"):
                 row.update(status="Onderbroken",ended=stamp(),detail="Home Assistant herstart; controleer het resultaat en voer opnieuw uit.")
@@ -49,7 +52,7 @@ class ActionQueue:
 
     def snapshot(self):
         return {"results":copy.deepcopy(self.results),"history":copy.deepcopy(self.history[-100:]),"plan":copy.deepcopy(self.plan),
-                "current":self.current[0] if self.current else None,
+                "last_install":copy.deepcopy(self.last_install),"current":self.current[0] if self.current else None,
                 "queue":[job[0] for job in self.pending],"persistence_error":self.persistence_error}
 
     def notify(self):
@@ -85,13 +88,18 @@ class ActionQueue:
         return future
 
     def start_plan(self,name,keys,call=None):
-        if self.closed or self.busy:raise RuntimeError("Er loopt al onderhoud; open Actiestatus.")
+        if self.closed:raise RuntimeError("Beheer wordt afgesloten.")
+        if self.plan.get("status") in ("Wachtrij","Bezig"):
+            if self.plan.get("name")==name:return False
+            raise RuntimeError("Er loopt al een stappenplan; volg de live voortgang.")
+        if len(self.pending)+len(keys)>24:raise RuntimeError("Wachtrij vol.")
         if not all(k in self.handlers for k in keys):raise RuntimeError("Niet alle acties zijn beschikbaar; controleer het YAML-archief.")
         batch=stamp()
         self.plan={"id":batch,"name":name,"status":"Wachtrij","done":0,"total":len(keys),"steps":[{"action":k,"status":"Wachtrij"} for k in keys]}
         for k in keys:self._enqueue(k,call,batch)
         self.notify()
         self.kick()
+        return True
 
     def kick(self):
         if self.task is None or self.task.done():self.task=self.spawn(self.run())
@@ -127,9 +135,13 @@ class ActionQueue:
                 self.plan["steps"][self.plan["done"]]["status"]=row["status"]
                 if row["status"]=="Geslaagd":
                     self.plan["done"]+=1
-                    if self.plan["done"]==self.plan["total"]:self.plan["status"]="Geslaagd"
+                    if self.plan["done"]==self.plan["total"]:
+                        self.plan["status"]="Geslaagd"
+                        self.plan["ended"]=stamp()
+                        if self.plan.get("name")=="Installatie":self.last_install=copy.deepcopy(self.plan)
                 else:
                     self.plan["status"]="Mislukt"
+                    self.plan["ended"]=stamp()
                     for step in self.plan["steps"][self.plan["done"]+1:]:step["status"]="Overgeslagen"
                     keep=deque()
                     for item in self.pending:
