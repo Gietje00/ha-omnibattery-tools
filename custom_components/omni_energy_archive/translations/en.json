@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "OmniBattery Tools",
+        "description": "Add the management device and buttons. The existing YAML archive and all data remain unchanged. Do not remove the existing package."
+      }
+    },
+    "abort": {
+      "already_configured": "OmniBattery Tools management is already configured."
+    }
+  }
+}

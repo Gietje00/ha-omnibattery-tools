@@ -114,6 +114,33 @@ def rollback(config, journal):
     (central/'migrate-data.request').unlink(missing_ok=True)
     return ['YAML en oude bestanden hersteld; database en historische data blijven intact.']
 
+def archive_old_files(config):
+    """Archive only known retired files; never touch packages or databases."""
+    config=Path(config).resolve(); central=config/'omnibattery'
+    folder=central/'archief'/'oude_versies'; backups=central/'migration_backups'
+    for p in (central,central/'archief',folder,backups):
+        if p.is_symlink():raise RuntimeError('Onveilige archiefmap')
+    refs=references(config)
+    for p in (central/'packages').rglob('*.yaml'):
+        if p.is_file() and not p.is_symlink():refs+='\n'+p.read_text(errors='replace')
+    moves=[]; notes=[]
+    for name in OLD:
+        src=config/name; dest=folder/name
+        if not src.exists():continue
+        if src.is_symlink() or dest.exists() or dest.is_symlink() or name in refs:
+            notes.append('OVERSLAAN: '+name);continue
+        moves.append((src,dest))
+    if not moves:return notes or ['Geen oude bestanden gevonden.']
+    folder.mkdir(parents=True,exist_ok=True)
+    backup=backups/str(time.time_ns());backup.mkdir(parents=True)
+    journal=backup/'journal.json'
+    entries=[{'kind':'move','src':str(src.relative_to(config)),'dest':str(dest.relative_to(config))} for src,dest in moves]
+    atomic(journal,json.dumps(entries,indent=2).encode())
+    for src,dest in moves:
+        if dest.exists() or dest.is_symlink() or src.is_symlink():raise RuntimeError('Bestand tussentijds gewijzigd; journal: '+str(journal))
+        src.rename(dest);notes.append('GEARCHIVEERD: '+src.name)
+    return notes+['JOURNAL: '+str(journal)]
+
 RESERVE_IDS=('omnibattery_goedkope_reserve','omnibattery_reserve_doel_soc','omnibattery_reserve_max_inkoopprijs','omnibattery_reserve_min_besparing','omnibattery_reserve_goedkoopste_deel')
 def retire_reserve(config, apply=False):
     config=Path(config).resolve(); central=config/'omnibattery'; name=PACKAGES[-1]; src=config/'packages'/name

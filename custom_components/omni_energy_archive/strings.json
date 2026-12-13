@@ -1,0 +1,13 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "OmniBattery Tools",
+        "description": "Voeg het beheerapparaat met knoppen toe. Het bestaande YAML-energiearchief en alle gegevens blijven behouden. Verwijder het bestaande package niet."
+      }
+    },
+    "abort": {
+      "already_configured": "OmniBattery Tools-beheer is al toegevoegd."
+    }
+  }
+}

@@ -1,3 +1,12 @@
+# 1.1.2 – Beheerknoppen en integratietegel
+
+- Optionele eenmalige config-flow voor een eigen apparaat en integratietegel met 11 beheerknoppen.
+- Alle bestaande archiefacties blijven behouden. De nieuwe config-entry start uitsluitend knoppen; de YAML-sensoren blijven de enige eigenaar van de database.
+- Beheerknoppen gebruiken de bestaande admin-acties met behoud van aanroepcontext; dubbele gelijktijdige knopverzoeken worden geweigerd.
+- Oude bestanden archiveren gebruikt een afzonderlijke allowlist en hersteljournal; actieve packages en databases worden niet verplaatst.
+- Geen wijziging van historische berekeningen, bestaande entiteits-ID's of upstream OmniBattery. Instellingen blijven via bestaande helpers. De knopstatus bevestigt afhandeling, niet noodzakelijk het resultaat van een achtergrondtaak.
+- Praktijktest van de integratietegel op Home Assistant blijft nodig.
+
 # 1.1.1 – dashboard en meetkwaliteit (releasekandidaat)
 
 - Correcte projectievelden, SOC op einde kwartier, acties met onbekende perioden, dubbele reservekaarten en oude patchinstructies verwijderd.

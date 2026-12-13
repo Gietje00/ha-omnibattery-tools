@@ -26,3 +26,7 @@ check_files:
 refresh_solar:
   name: Zonnefallback verversen
   description: Vraag alleen bij opt-in en ontbrekende primaire bron een Open-Meteo schatting op.
+
+archive_old_files:
+  name: Oude bestanden archiveren
+  description: Verplaats uitsluitend bekende verouderde bestanden zonder gevonden verwijzingen naar het archief, met hersteljournal. Raakt geen packages of databases.

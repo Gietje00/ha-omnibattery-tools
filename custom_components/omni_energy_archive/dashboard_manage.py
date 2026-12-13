@@ -1,7 +1,7 @@
 """Explicit dashboard update via HA Lovelace API, never edit .storage."""
 import copy,json,hashlib,time
 from pathlib import Path
-from .maintenance import atomic,migrate
+from .maintenance import atomic,migrate,archive_old_files
 from .dashboard import patch
 def fingerprint(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
@@ -21,6 +21,9 @@ def read_restore(folder,current):
     return file,validate_config(journal['before'])
 async def manage(hass,operation):
     root=Path(hass.config.path())
+    if operation=='archive_old_files':
+        plan=await hass.async_add_executor_job(archive_old_files,root)
+        return {'plan':plan}
     if operation=='check_files':
         plan=await hass.async_add_executor_job(migrate,root)
         return {'plan':plan}

@@ -277,5 +277,5 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
                     sensors['dashboardbeheer'].publish('fout',{'error':str(exc)})
                     raise HomeAssistantError(str(exc)) from exc
         return handler
-    for op in ('apply_dashboard','restore_dashboard','check_files'):
+    for op in ('apply_dashboard','restore_dashboard','check_files','archive_old_files'):
         async_register_admin_service(hass,DOMAIN,op,dashboard_handler(op))
