@@ -58,7 +58,7 @@ def patch(cfg, phone_path='/dashboard-telefoon/0'):
     hourly=json.loads((Path(__file__).parent/'bundled'/'hourly.json').read_text())
     for view in cfg.get('views',[]):
         name=view.get('path') or str(view.get('title','')).lower()
-        if name in ('vandaag','morgen'):
+        if name in ('vandaag','morgen') and view.get('type')!='sections':
             if not exists(view,'Terug naar Telefoon'):
                 cards(view).insert(0,{'type':'button','name':'Terug naar Telefoon','icon':'mdi:arrow-left','show_state':False,'tap_action':{'action':'navigate','navigation_path':phone_path},'hold_action':{'action':'none'},'grid_options':{'columns':6}} if view.get('type')=='sections' else {'type':'button','name':'Terug naar Telefoon','icon':'mdi:arrow-left','tap_action':{'action':'navigate','navigation_path':phone_path}})
         if name=='vandaag':

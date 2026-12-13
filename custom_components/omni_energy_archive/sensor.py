@@ -16,6 +16,7 @@ from .engine import Archive, Settings, LEDGER, PRICE_IDS, number
 from .maintenance import prepare_base
 from homeassistant.util import dt as dt_util
 from homeassistant.helpers.service import async_register_admin_service
+from .coordinator import get_queue,register,auto_backup_enabled
 
 _LOGGER=logging.getLogger(__name__)
 DOMAIN='omni_energy_archive'
@@ -40,6 +41,7 @@ class ArchiveSensor(SensorEntity):
 
 async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
     if DOMAIN in hass.data: return
+    queue=await get_queue(hass)
     base=await hass.async_add_executor_job(prepare_base, Path(hass.config.path()))
     recorder=Path(hass.config.path('home-assistant_v2.db'))
     zone=hass.config.time_zone or 'Europe/Amsterdam'
@@ -147,7 +149,7 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
             if current: rows.append(current)
             now=time.time(); report=force_report or now-last_report>=300
             try:
-                data=await hass.async_add_executor_job(work,rows,settings,operation,now,report,auto_backup,read_tariffs() if report or operation in ('startup','import') else ())
+                data=await hass.async_add_executor_job(work,rows,settings,operation,now,report,auto_backup and auto_backup_enabled(hass),read_tariffs() if report or operation in ('startup','import') else ())
             except Exception as exc:
                 pending[:0]=rows
                 del pending[:-240]
@@ -219,14 +221,19 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     else: hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED,start)
     for service,operation in [('import_history','import'),('recalculate','recalculate'),('backup','backup'),('export_csv','export')]:
         def handler_factory(op):
-            async def handler(call): await run(op,True)
+            async def handler(call):
+                await run(op,True)
+                if op=='import' and migration_error:raise HomeAssistantError(migration_error)
+                return sensors['status'].extra_state_attributes.get('backup' if op=='backup' else 'export' if op=='export' else 'migration') if op in ('backup','export','import') else 'Kosten herberekend'
             return handler
-        async_register_admin_service(hass,DOMAIN,service,handler_factory(operation))
+        register(hass,queue,service,handler_factory(operation))
 
     async def prepare_dashboard(call):
         from .dashboard import export_dashboard
-        await hass.async_add_executor_job(export_dashboard,Path(hass.config.path()))
-    async_register_admin_service(hass,DOMAIN,'prepare_dashboard',prepare_dashboard)
+        result=await hass.async_add_executor_job(export_dashboard,Path(hass.config.path()))
+        sensors['dashboardbeheer'].publish('voorstel beschikbaar',{'proposal':result})
+        return result
+    register(hass,queue,'prepare_dashboard',prepare_dashboard)
 
     from .checks import solar_estimate
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -262,7 +269,12 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     @callback
     def stop_solar(_event):solar_timer()
     hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP,stop_solar)
-    async_register_admin_service(hass,DOMAIN,'refresh_solar',refresh_solar)
+    async def manual_solar(call):
+        await refresh_solar(call)
+        state=sensors['zonnefallback'].native_value
+        if state=='niet beschikbaar':raise HomeAssistantError('Zonneprognose niet beschikbaar; zie zonnefallbacksensor.')
+        return str(state)
+    register(hass,queue,'refresh_solar',manual_solar)
     if hass.is_running:hass.async_create_task(refresh_solar())
     else:hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED,refresh_solar)
     from .dashboard_manage import manage
@@ -273,9 +285,15 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
                 try:
                     result=await manage(hass,operation)
                     sensors['dashboardbeheer'].publish('ok',result)
+                    return result
                 except Exception as exc:
                     sensors['dashboardbeheer'].publish('fout',{'error':str(exc)})
                     raise HomeAssistantError(str(exc)) from exc
         return handler
     for op in ('apply_dashboard','restore_dashboard','check_files','archive_old_files'):
-        async_register_admin_service(hass,DOMAIN,op,dashboard_handler(op))
+        register(hass,queue,op,dashboard_handler(op))
+
+async def async_setup_entry(hass,entry,async_add_entities):
+    from .status_entities import StatusSensor
+    queue=await get_queue(hass)
+    async_add_entities([StatusSensor(queue,key) for key in ('actie','stappenplan','geschiedenis')])

@@ -1,9 +1,16 @@
 """Single, non-invasive management entry for an existing YAML installation."""
 from homeassistant import config_entries
+from homeassistant.core import callback
+from .options import ToolsOptions
 from . import DOMAIN
 
 class OmniBatteryToolsConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return ToolsOptions()
 
     async def async_step_user(self, user_input=None):
         await self.async_set_unique_id("omni_tools_management")

@@ -1,3 +1,13 @@
+# 1.1.3 – Installatie- en onderhoudsassistent
+
+- Native configuratiemenu met installatie, onderhoud, status, geschiedenis, dashboard/databeheer en bestaande tarief-, virtuele-accu- en zonnehelpers.
+- Eén wachtrij voor beheerknoppen en bestaande archiefservices; dubbele aanvragen delen het bestaande resultaat. Installatie stopt bij fouten; voltooide stappen en echte resultaten worden opgeslagen.
+- Drie diagnostische sensoren en resultaatattributen per knop. Herstart markeert onafgeronde acties als onderbroken; geen automatische hervatting.
+- Optionele wekelijkse import en dashboardupdate per versie. Dagelijkse back-up blijft standaard aan; upgradeback-up blijft verplicht.
+- Compacte native heading-badge voor Telefoon op Vandaag en Morgen; bestaande grafieken en persoonlijke kaarten blijven behouden.
+- Geen wijziging van archive-engine, historisch rekenmodel, Recorder-configuratie of originele OmniBattery. Zonnefallback blijft indicatief, zonder automatische hardwareaansturing.
+- Stappenplan herhaalt veilige stappen bij expliciete nieuwe start; voortgang is aantal afgeronde stappen, geen verzonnen percentage van een databasebewerking. Native optiesstatus vernieuwt op aanvraag; apparaatstatus is live.
+
 # 1.1.2 – Beheerknoppen en integratietegel
 
 - Optionele eenmalige config-flow voor een eigen apparaat en integratietegel met 11 beheerknoppen.

@@ -22,12 +22,27 @@ def refine(cfg,phone_path,notes,soc_js,flow_js):
     for view in cfg.get('views',[]):
         path=view.get('path')
         groups=[s.get('cards',[]) for s in view.get('sections',[]) if isinstance(s,dict)] if view.get('type')=='sections' else [view.get('cards',[])]
-        if path in ('vandaag','morgen'):
+        if path in ('vandaag','morgen') and view.get('type')=='sections':
+            # Real section heading: compact native button badge, not a large tile.
+            def phone_badge(c):
+                return isinstance(c,dict) and c.get('tap_action',{}).get('action')=='navigate' and (c.get('name')=='Terug naar Telefoon' or c.get('text')=='Telefoon' or c.get('tap_action',{}).get('navigation_path','').rstrip('/') in (phone_path.rstrip('/'),phone_path.rsplit('/',1)[0]))
+            for g in groups:
+                g[:]=[c for c in g if not (c.get('name')=='Terug naar Telefoon' and phone_badge(c))]
+                for c in g:
+                    if isinstance(c.get('badges'),list):c['badges']=[b for b in c['badges'] if not phone_badge(b)]
             header=view.get('header',{}).get('card',{})
-            badges=header.get('badges')
-            if isinstance(badges,list):
-                header['badges']=[x for x in badges if not(isinstance(x,dict) and x.get('tap_action',{}).get('navigation_path','').startswith(phone_path.rsplit('/',1)[0]))]
-                if not header['badges']:header.pop('badges')
+            if isinstance(header.get('badges'),list):header['badges']=[b for b in header['badges'] if not phone_badge(b)]
+            title='Vandaag' if path=='vandaag' else 'Morgen'
+            if (header.get('type')=='heading' and header.get('heading')==title and not header.get('badges') and set(header)<= {'type','heading','heading_style','badges'}) or (header.get('type')=='markdown' and header.get('content') in ('## '+title,'## Morgen · 00:00–24:00') and set(header)<= {'type','content','text_only'}):
+                view.pop('header',None)
+            if not groups:
+                section={'type':'grid','cards':[]};view.setdefault('sections',[]).append(section);groups=[section['cards']]
+            group=groups[0]
+            heading=next((c for c in group if c.get('type')=='heading' and c.get('heading')==title),None)
+            if heading is None:
+                heading={'type':'heading','heading':title,'heading_style':'title','badges':[]}
+                group.insert(0,heading)
+            heading.setdefault('badges',[]).append({'type':'button','icon':'mdi:arrow-left','text':'Telefoon','color':'blue','tap_action':{'action':'navigate','navigation_path':phone_path}})
         for g in groups:
             if path=='instellingen':
                 g[:]=[c for c in g if not (c.get('heading')=='Goedkope-stroomreserve (maatwerk)' or c.get('title')=='Extra inkopen bij voordelige stroom' or (c.get('type')=='markdown' and c.get('content','').startswith('De maatwerkhelpers vereisen de gecombineerde patch')))]
@@ -59,7 +74,7 @@ def refine(cfg,phone_path,notes,soc_js,flow_js):
         if path=='besparing' and groups:
             title='Archief · meetdekking en onzekerheid'
             if not any(c.get('title')==title for g in groups for c in g):groups[0].insert(0,{'type':'markdown','title':title,'content':"{% set p=(state_attr('sensor.omni_archief_status','periods') or {}).get('vandaag',{}) %}\n**Gemeten:** {{ p.get('hours','–') }} uur · **Meetgat:** {{ p.get('missing_hours','–') }} uur.\n\nGebruik de vier archiefscenario's voor vergelijking op gelijke meetdekking. De virtuele accu is een simulatie; bij meetgaten is de voorraadcorrectie onzeker. De oudere logboekgrafieken blijven behouden."})
-    managed={'type':'grid','cards':[{'type':'heading','heading':'OmniBattery Tools · beheer','heading_style':'title'}, {'type':'entities','title':'Status en controles','entities':['sensor.omni_archief_status','sensor.omni_archief_compatibiliteit','sensor.omni_archief_meetcontrole','sensor.omni_archief_tariefcontrole','sensor.omni_archief_zonnefallback','sensor.omni_archief_dashboardbeheer']},{'type':'grid','columns':2,'square':False,'cards':[button('Dashboardvoorstel','mdi:file-document-edit','prepare_dashboard'),button('Dashboard bijwerken','mdi:update','apply_dashboard'),button('Dashboard herstellen','mdi:history','restore_dashboard'),button('Back-up maken','mdi:database-lock','backup'),button('Herberekenen','mdi:calculator','recalculate'),button('CSV exporteren','mdi:file-delimited','export_csv'),button('Bestanden controleren','mdi:folder-check','check_files'),button('Zonnefallback verversen','mdi:weather-sunny','refresh_solar')]},{'type':'entities','title':'Zonnefallback · opt-in','entities':['input_boolean.omni_tools_solar_enabled','input_number.omni_tools_pv_kwp','input_number.omni_tools_pv_factor']},{'type':'markdown','content':'Dashboard bijwerken maakt eerst een back-up en wijzigt alleen dit dashboard. Herstel weigert een later handmatig gewijzigd dashboard. De optionele Open-Meteo fallback gebruikt de HA-locatie en ingestelde PV-capaciteit; deze prognose stuurt de accu niet aan. Recorder-advies: behoud het kostenlogboek en tarieven voor historische import.'}]}
+    managed={'type':'grid','cards':[{'type':'heading','heading':'OmniBattery Tools · beheer','heading_style':'title'}, {'type':'entities','title':'Status en controles','entities':['sensor.omni_archief_status','sensor.omni_archief_compatibiliteit','sensor.omni_archief_meetcontrole','sensor.omni_archief_tariefcontrole','sensor.omni_archief_zonnefallback','sensor.omni_archief_dashboardbeheer','sensor.omni_tools_actie','sensor.omni_tools_stappenplan','sensor.omni_tools_geschiedenis']},{'type':'grid','columns':2,'square':False,'cards':[button('Dashboardvoorstel','mdi:file-document-edit','prepare_dashboard'),button('Dashboard bijwerken','mdi:update','apply_dashboard'),button('Dashboard herstellen','mdi:history','restore_dashboard'),button('Back-up maken','mdi:database-lock','backup'),button('Herberekenen','mdi:calculator','recalculate'),button('CSV exporteren','mdi:file-delimited','export_csv'),button('Bestanden controleren','mdi:folder-check','check_files'),button('Zonnefallback verversen','mdi:weather-sunny','refresh_solar')]},{'type':'entities','title':'Zonnefallback · opt-in','entities':['input_boolean.omni_tools_solar_enabled','input_number.omni_tools_pv_kwp','input_number.omni_tools_pv_factor']},{'type':'markdown','content':'Dashboard bijwerken maakt eerst een back-up en wijzigt alleen dit dashboard. Herstel weigert een later handmatig gewijzigd dashboard. De optionele Open-Meteo fallback gebruikt de HA-locatie en ingestelde PV-capaciteit; deze prognose stuurt de accu niet aan. Recorder-advies: behoud het kostenlogboek en tarieven voor historische import.'}]}
     views=cfg.setdefault('views',[])
     existing=next((v for v in views if v.get('path')=='beheer'),None)
     if existing is None:views.append({'title':'Beheer','path':'beheer','icon':'mdi:cog','type':'sections','max_columns':2,'sections':[managed]})

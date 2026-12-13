@@ -9,5 +9,101 @@
     "abort": {
       "already_configured": "OmniBattery Tools management is already configured."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "OmniBattery Tools",
+        "description": "Huidige actie: {current} · wachtrij: {queued}\\n\\nStappenplan: {plan}\\n{steps}",
+        "menu_options": {
+          "install": "Installatieassistent",
+          "maintenance": "Onderhoudsassistent",
+          "status": "Actiestatus en wachtrij",
+          "history": "Actiegeschiedenis",
+          "dashboard": "Dashboard en databestanden",
+          "tariffs": "Stroomtarieven",
+          "battery": "Virtuele accu",
+          "solar": "Zonneprognose",
+          "automatic": "Automatisch onderhoud"
+        }
+      },
+      "install": {
+        "title": "Installatieassistent",
+        "description": "Start 8 stappen: back-up, bestandscontrole, dashboardvoorstel, dashboardupdate, historie-import, kostenberekening, laadplanning en eindback-up. Bij een fout stopt het plan. Je bevestigt ook de dashboardupdate. Een nieuw plan voert de stappen opnieuw veilig uit.\\n\\n{plan}\\n{steps}"
+      },
+      "maintenance": {
+        "title": "Onderhoudsassistent",
+        "description": "Start back-up, bestandscontrole, historie-import en kostenherberekening. Geen dashboardwijziging.\\n\\n{plan}\\n{steps}"
+      },
+      "status": {
+        "title": "Actiestatus",
+        "description": "Actie: {current}\\nGestart: {started}\\nWachtrij: {queue}\\nStappenplan: {plan}\\n{steps}\\nLaatste resultaat: {last}\\nOpslagfout: {storage_error}\\n\\nVink vernieuwen uit om terug te gaan. Live status staat op de apparaatpagina.",
+        "data": {
+          "refresh": "Status vernieuwen"
+        }
+      },
+      "history": {
+        "title": "Actiegeschiedenis",
+        "description": "{history}\\n\\nBevestig om terug te gaan."
+      },
+      "dashboard": {
+        "title": "Dashboard en databestanden",
+        "description": "Kies één actie. Bijwerken maakt een back-up; herstellen weigert gewijzigde dashboards. Bevestig je keuze.",
+        "data": {
+          "action": "Actie"
+        }
+      },
+      "tariffs": {
+        "title": "Stroomtarieven",
+        "description": "Wijzig de bestaande helpers. Dit kan de originele OmniBattery-prijsplanning beïnvloeden. Vaste prijzen zijn alleen simulatie.",
+        "data": {
+          "omni_allin_opslag": "Inkoopopslag €/kWh",
+          "omni_export_aftrek": "Terugleveraftrek €/kWh",
+          "omni_export_btw_factor": "Terugleverfactor",
+          "omni_archief_buy": "Vaste inkoopprijs €/kWh",
+          "omni_archief_sell": "Vaste terugleverprijs €/kWh",
+          "omni_archief_fee": "Verschil vaste maandkosten €"
+        }
+      },
+      "battery": {
+        "title": "Virtuele accu",
+        "description": "Alleen simulatie; geen wijziging aan de echte accu.",
+        "data": {
+          "omni_archief_capacity": "Capaciteit kWh",
+          "omni_archief_minimum": "Minimum SOC %",
+          "omni_archief_maximum": "Maximum SOC %",
+          "omni_archief_charge": "Laadvermogen kW",
+          "omni_archief_discharge": "Ontlaadvermogen kW",
+          "omni_archief_efficiency": "Round-trip rendement",
+          "omni_archief_stock_value": "Voorraadwaarde €/kWh"
+        }
+      },
+      "solar": {
+        "title": "Zonnefallback",
+        "description": "Opt-in Open-Meteo gebruikt HA-locatie en PV-capaciteit. Indicatieve prognose, stuurt de accu niet aan.",
+        "data": {
+          "omni_tools_pv_kwp": "PV-capaciteit kWp",
+          "omni_tools_pv_factor": "PV-modelrendement",
+          "omni_tools_solar_enabled": "Fallback inschakelen"
+        }
+      },
+      "automatic": {
+        "title": "Automatisch onderhoud",
+        "description": "Dagelijkse back-up blijft standaard aan. Wekelijkse import en eenmalige dashboardupdate per versie zijn optioneel. Geen automatisch herstel.",
+        "data": {
+          "auto_backup": "Dagelijkse back-up",
+          "auto_import": "Wekelijkse historie-import",
+          "auto_dashboard": "Dashboard automatisch bijwerken per versie"
+        }
+      }
+    },
+    "error": {
+      "busy_or_missing": "Er loopt al onderhoud of de actie is nog niet beschikbaar. Controleer Actiestatus.",
+      "invalid_limits": "Controleer de minimum- en maximumwaarden.",
+      "settings_failed": "Instellingen niet bevestigd. Controleer de helpers en actiestatus."
+    },
+    "abort": {
+      "helpers_missing": "De bestaande YAML-helpers zijn niet beschikbaar. Controleer het package."
+    }
   }
 }
