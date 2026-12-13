@@ -10,7 +10,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.service import async_register_admin_service
 from homeassistant.exceptions import HomeAssistantError
 from .outage import Outage,grid_signal,estimate_hours,numeric
-from .button import ToolsButton
+from .device import management_device_info
 from .coordinator import admin
 from . import DOMAIN
 
@@ -33,7 +33,7 @@ class GridOutage(BinarySensorEntity):
     _attr_name='Stroomstoring'
     _attr_unique_id='omni_tools_outage_v1'
     _attr_should_poll=False
-    _attr_device_info=ToolsButton._attr_device_info
+    _attr_device_info=management_device_info()
     _attr_device_class='problem'
     _unrecorded_attributes=frozenset({'history','simulation'})
     def __init__(self,entry):

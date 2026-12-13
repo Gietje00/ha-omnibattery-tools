@@ -9,9 +9,8 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, EVENT_HOMEASSISTANT_STARTED
 from datetime import timedelta,datetime,timezone
 from .queue import ActionQueue,INSTALL,MAINTENANCE
-from . import DOMAIN
+from . import DOMAIN, VERSION
 KEY=DOMAIN+"_coordinator"
-VERSION="1.1.4"
 
 async def get_queue(hass):
     lock=hass.data.setdefault(KEY+"_lock",asyncio.Lock())

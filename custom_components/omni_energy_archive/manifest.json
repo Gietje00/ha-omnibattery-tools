@@ -1,7 +1,7 @@
 {
   "domain": "omni_energy_archive",
   "name": "OmniBattery Tools",
-  "version": "1.1.4",
+  "version": "1.1.5",
   "documentation": "https://github.com/Gietje00/ha-omnibattery-tools",
   "issue_tracker": "https://github.com/Gietje00/ha-omnibattery-tools/issues",
   "dependencies": [

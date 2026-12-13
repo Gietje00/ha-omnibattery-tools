@@ -1,5 +1,6 @@
 """OmniBattery Tools – YAML archive plus optional config-entry management device."""
 DOMAIN = "omni_energy_archive"
+VERSION = "1.1.5"
 
 
 async def async_setup(hass, config):
@@ -7,7 +8,7 @@ async def async_setup(hass, config):
     return True
 
 async def async_setup_entry(hass, entry):
-    """Set up management buttons only; never start another archive."""
+    """Set up management and outage entities; never start another archive."""
     from homeassistant.const import Platform
     from .coordinator import setup_management
     await setup_management(hass,entry)

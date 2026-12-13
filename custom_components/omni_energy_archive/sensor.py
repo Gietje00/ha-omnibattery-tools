@@ -17,6 +17,7 @@ from .maintenance import prepare_base
 from homeassistant.util import dt as dt_util
 from homeassistant.helpers.service import async_register_admin_service
 from .coordinator import get_queue,register,auto_backup_enabled
+from .status_entities import StatusSensor, STATUS_KEYS
 
 _LOGGER=logging.getLogger(__name__)
 DOMAIN='omni_energy_archive'
@@ -39,13 +40,8 @@ class ArchiveSensor(SensorEntity):
         self._attr_extra_state_attributes=attrs or {}
         if self.hass is not None: self.async_write_ha_state()
 
-async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
-    if DOMAIN in hass.data: return
-    queue=await get_queue(hass)
-    base=await hass.async_add_executor_job(prepare_base, Path(hass.config.path()))
-    recorder=Path(hass.config.path('home-assistant_v2.db'))
-    zone=hass.config.time_zone or 'Europe/Amsterdam'
-    archive=await hass.async_add_executor_job(Archive,base/'energy.sqlite3',zone)
+def build_archive_sensors():
+    """Construct the original YAML archive sensors (same IDs and unique IDs)."""
     sensors={}
     def add(key,name,unit=None): sensors[key]=ArchiveSensor(key,name,unit)
     add('status','status'); add('virtuele_soc','virtuele SOC','%'); add('compatibiliteit','compatibiliteit')
@@ -58,8 +54,19 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
         for i,key in enumerate(keys[:4]): add('grafiek_'+group+'_'+key,'grafiek '+group+' '+key,'EUR')
     for group in ('dag','maand'):
         for key in ('besparing_accu','besparing_contract_zonder','besparing_totaal'): add('grafiek_'+group+'_'+key,'grafiek '+group+' '+key,'EUR')
-    from .status_entities import StatusSensor
-    async_add_entities(list(sensors.values())+[StatusSensor(queue,key) for key in ('actie','stappenplan','geschiedenis','installatie')])
+    return sensors
+
+async def async_setup_platform(hass, config, async_add_entities, discovery_info=None):
+    if DOMAIN in hass.data: return
+    queue=await get_queue(hass)
+    base=await hass.async_add_executor_job(prepare_base, Path(hass.config.path()))
+    recorder=Path(hass.config.path('home-assistant_v2.db'))
+    zone=hass.config.time_zone or 'Europe/Amsterdam'
+    archive=await hass.async_add_executor_job(Archive,base/'energy.sqlite3',zone)
+    sensors=build_archive_sensors()
+    periods=('vandaag','week','maand','jaar','totaal')
+    keys=('dynamisch_met','dynamisch_zonder','vast_met','vast_zonder','besparing_accu','besparing_contract','besparing_totaal','besparing_contract_zonder','gecorrigeerd','virtueel_gecorrigeerd')
+    async_add_entities(list(sensors.values())+[StatusSensor(queue,key) for key in STATUS_KEYS])
     lock=asyncio.Lock(); pending=[]; migration_error=None; backup_day=None; last_report=0; stopping=False
     hass.data[DOMAIN]=archive
 

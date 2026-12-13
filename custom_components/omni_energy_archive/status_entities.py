@@ -7,6 +7,8 @@ from homeassistant.helpers.event import async_track_time_interval
 from .setup_checks import checks
 from .queue import NAMES
 
+STATUS_KEYS=('actie','stappenplan','geschiedenis','installatie')
+
 class StatusSensor(SensorEntity):
     _attr_has_entity_name=False
     _attr_entity_category=EntityCategory.DIAGNOSTIC

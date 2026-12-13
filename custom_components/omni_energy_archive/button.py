@@ -1,7 +1,7 @@
 """Management buttons on one device; existing services remain authoritative."""
 import asyncio
 from homeassistant.components.button import ButtonEntity
-from homeassistant.helpers.device_registry import DeviceInfo
+from .device import management_device_info
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
@@ -18,13 +18,7 @@ class ToolsButton(ButtonEntity):
     _attr_has_entity_name = True
     _attr_entity_category = EntityCategory.CONFIG
     _attr_should_poll = False
-    _attr_device_info = DeviceInfo(
-        identifiers={(DOMAIN, "management")},
-        name="OmniBattery Tools",
-        manufacturer="OmniBattery Tools",
-        model="Energiearchief en beheer",
-        sw_version="1.1.4",
-    )
+    _attr_device_info = management_device_info()
 
     def __init__(self, action, queue):
         self.action = action
