@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
     tags: ['v*']
-    paths: ['custom_components/**', 'tests/**', 'hacs.json', 'CHANGELOG.md']
+    paths: ['custom_components/**', 'tests/**', 'hacs.json', 'CHANGELOG.md', '.github/workflows/test.yml']
   pull_request:
 permissions:
   contents: read
@@ -21,9 +21,20 @@ jobs:
       - run: python -m pip install PyYAML Jinja2
       - run: python -m compileall -q custom_components
       - run: python -m unittest discover -s tests -v
+  ha-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - name: Install real Home Assistant Core
+        run: python -m pip install 'homeassistant==2026.11.3'
+      - name: Import real entities and exercise platform setup
+        run: python -m unittest discover -s tests/runtime -v
   release:
     if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'push' && github.ref == 'refs/heads/main')
-    needs: test
+    needs: [test, ha-runtime]
     runs-on: ubuntu-latest
     permissions:
       contents: write
