@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.components.button import ButtonEntity
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.components.sensor import SensorEntity
@@ -38,12 +39,12 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
         b = button.ToolsButton(ACTIONS[0], q)
         outage = binary_sensor.GridOutage(SimpleNamespace(entry_id="runtime"))
         for e in (b, outage):
-            self.assertIsInstance(e.device_info, dict)
-            self.assertEqual(e.device_info["identifiers"], {(DOMAIN, "management")})
-            self.assertEqual(e.device_info["sw_version"], VERSION)
+            self.assertIsInstance(e.device_info, DeviceInfo)
+            self.assertEqual(e.device_info.identifiers, {(DOMAIN, "management")})
+            self.assertEqual(e.device_info.sw_version, VERSION)
         a = management_device_info()
-        a["identifiers"].clear()
-        self.assertEqual(management_device_info()["identifiers"], {(DOMAIN, "management")})
+        a.identifiers.clear()
+        self.assertEqual(management_device_info().identifiers, {(DOMAIN, "management")})
         self.assertEqual(outage.entity_id, "binary_sensor.omni_tools_stroomstoring")
         self.assertEqual(outage.unique_id, "omni_tools_outage_v1")
 
