@@ -35,6 +35,17 @@ class QueueTests(unittest.IsolatedAsyncioTestCase):
         q.handlers['a']=a;q.start_plan('test',('a','a'))
         await q.task
         self.assertEqual(order,['a','a']);self.assertEqual(q.plan['done'],2)
+    async def test_installation_queue_behind_existing_job_and_duplicate(self):
+        q=await self.make_queue();order=[];gate=asyncio.Event()
+        async def first(call):order.append('first');await gate.wait()
+        async def second(call):order.append('second')
+        q.handlers.update(first=first,second=second)
+        f=q.submit('first');await asyncio.sleep(0)
+        self.assertTrue(q.start_plan('Installatie',('second',)))
+        self.assertFalse(q.start_plan('Installatie',('second',)))
+        gate.set();await f;await q.task
+        self.assertEqual(order,['first','second'])
+        self.assertEqual(q.last_install['status'],'Geslaagd')
     async def test_restore_interrupted(self):
         q=await self.make_queue()
         q.restore({'results':{'backup':{'status':'Bezig'},'import':{'status':'Wachtrij'}},'plan':{'status':'Bezig'}})

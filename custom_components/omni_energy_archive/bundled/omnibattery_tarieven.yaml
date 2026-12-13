@@ -78,7 +78,7 @@ template:
           {% set ns.value = r.get('value') %}
         {% endif %}
       {% endfor %}
-      {{ ns.value is not none and has_value((states('input_text.omni_tools_price_source') if states('input_text.omni_tools_price_source').startswith('sensor.') else 'sensor.meterkast_dynamische_stroomprijs')) }}
+      {{ (not is_state('input_boolean.omni_tools_fresh_install','on') or is_state('input_boolean.omni_tools_config_confirmed','on')) and ns.value is not none and has_value((states('input_text.omni_tools_price_source') if states('input_text.omni_tools_price_source').startswith('sensor.') else 'sensor.meterkast_dynamische_stroomprijs')) }}
     state: |-
       {% set ns = namespace(value=none) %}
       {% set ts = as_timestamp(now()) %}
@@ -157,7 +157,7 @@ template:
           {% set ns.value = r.get('value') %}
         {% endif %}
       {% endfor %}
-      {{ ns.value is not none and has_value((states('input_text.omni_tools_price_source') if states('input_text.omni_tools_price_source').startswith('sensor.') else 'sensor.meterkast_dynamische_stroomprijs')) }}
+      {{ (not is_state('input_boolean.omni_tools_fresh_install','on') or is_state('input_boolean.omni_tools_config_confirmed','on')) and ns.value is not none and has_value((states('input_text.omni_tools_price_source') if states('input_text.omni_tools_price_source').startswith('sensor.') else 'sensor.meterkast_dynamische_stroomprijs')) }}
     state: |-
       {% set ns = namespace(value=none) %}
       {% set ts = as_timestamp(now()) %}

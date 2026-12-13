@@ -70,6 +70,10 @@ async def manage(hass,operation):
         phone_path=await hass.async_add_executor_job(find_phone_path,root)
         new,notes=await hass.async_add_executor_job(proposed,current,phone_path,managed)
         validate_config(new)
+        required=['sensor.omni_tools_'+x for x in ('actie','stappenplan','geschiedenis','installatie')]
+        required.append('binary_sensor.omni_tools_stroomstoring')
+        missing=[x for x in required if hass.states.get(x) is None]
+        if missing:raise RuntimeError('Dashboard niet gewijzigd; ontbrekende entiteiten: '+', '.join(missing)+'. Controleer integratie en herstart.')
         if new==current:return {'message':'Dashboard al actueel'}
         journal=await hass.async_add_executor_job(save_journal,folder,current,new)
     elif operation=='restore_dashboard':

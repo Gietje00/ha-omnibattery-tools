@@ -79,7 +79,7 @@ def outage_section():
         markdown("{% for x in (state_attr('binary_sensor.omni_tools_stroomstoring','history') or [])|reverse %}**{{ x.event }} · {{ x.status }}** — {{ x.time }}\\n{{ x.detail or '' }}\\n\\n{% else %}Nog geen gebeurtenissen.{% endfor %}".replace('\\n','\n'),'Storingsgeschiedenis')])
 def wizard_section():
     return section([heading('OmniBattery Tools · installatieassistent'),markdown(WIZARD),
-        action('Packages installeren','mdi:package-down','install_packages'),
+        {'type':'conditional','conditions':[{'condition':'state','entity':'sensor.omni_tools_installatie','state':['unknown','unavailable']}],'card':action('Packages installeren','mdi:package-down','install_packages')},
         markdown("{% set b='button.omni_tools_install_packages' %}{% if state_attr(b,'detail') %}**Packages:** {{ state_attr(b,'detail') }}{% endif %}"),
         {'type':'conditional','conditions':[{'condition':'state','entity':'sensor.omni_tools_installatie','state_not':'Gereed'}],'card':action('Installatie starten / opnieuw','mdi:play-circle','start_setup')},
         {'type':'conditional','conditions':[{'condition':'state','entity':'sensor.omni_tools_installatie','state':'Gereed'}],'card':action('Onderhoud starten','mdi:wrench','start_maintenance')},
@@ -137,7 +137,13 @@ def default_dashboard():
     return refine_v3({'title':'OmniBattery Tools','views':[
       view('Overzicht','overzicht','mdi:home-battery',[heading('Energiecentrum'),entities('Live energiestromen',live),action('Laadplanning herberekenen','mdi:refresh','reevaluate'),entities('Laadplanning',['sensor.omni_laadplanning_status'])]),
       view('Vandaag','vandaag','mdi:calendar-today',[{'type':'history-graph','title':'Accu en vermogen · 24 uur','hours_to_show':24,'entities':live[:5]},entities('Energie vandaag',['sensor.omnibattery_daily_home_energy','sensor.omnibattery_daily_solar_energy','sensor.omnibattery_daily_grid_import_energy','sensor.omnibattery_daily_grid_export_energy'])]),
-      view('Morgen','morgen','mdi:calendar-arrow-right',[markdown("{% set s=state_attr('binary_sensor.omnibattery_predictive_charging_active','selected_hours') or [] %}{% for x in s %}{{ x.start }} – {{ x.end }} · € {{ x.price }} / kWh\\n{% else %}Geen geplande netlaadvensters gepubliceerd.{% endfor %}".replace('\\n','\n'),'Geplande laadvensters'),entities('Prognose',['sensor.omni_archief_zonnefallback','sensor.omni_laadplanning_status'])]),
+      view('Morgen','morgen','mdi:calendar-arrow-right',[markdown("{% set s=state_attr('binary_sensor.omnibattery_predictive_charging_active','selected_hours') or [] %}{% for x in s %}{{ x.start }} – {{ x.end }} · € {{ x.price }} / kWh\\n{% else %}Geen geplande netlaadvensters gepubliceerd.{% endfor %}".replace('\\n','\n'),'Geplande laadvensters'),entities('Prognose',['sensor.omni_archief_zonnefallback','sensor.omni_laadplanning_status']),
+        markdown("""{% set rows=state_attr('sensor.omnibattery_daily_operation_timeline','extended_projection') or [] %}
+{% if rows %}| Tijd | SOC einde | Netladen | Zonneladen | Ontladen |
+| :-- | --: | --: | --: | --: |
+{% for r in rows if r.start is defined %}{% if as_local(as_datetime(r.start)).date()==(now()+timedelta(days=1)).date() %}| {{ as_local(as_datetime(r.start)).strftime('%H:%M') }} | {{ r.get('soc_end_pct','–') }}% | {{ r.get('grid_to_battery_kwh','–') }} | {{ r.get('solar_to_battery_kwh','–') }} | {{ r.get('discharge_from_battery_kwh','–') }} |
+{% endif %}{% endfor %}
+{% else %}Nog geen bevestigde plangegevens.{% endif %}""",'Planning morgen · kWh per kwartier')]),
       view('Instellingen','instellingen','mdi:tune',[entities('OmniBattery',controls),entities('Virtuele accu',['input_number.omni_archief_'+x for x in ('capacity','minimum','maximum','charge','discharge','efficiency','stock_value')]),entities('Zonnefallback',['input_boolean.omni_tools_solar_enabled','input_number.omni_tools_pv_kwp','input_number.omni_tools_pv_factor'])]),
       view('Diagnostiek','diagnostiek','mdi:stethoscope',[entities('Diagnostiek',['sensor.omni_archief_'+x for x in ('status','compatibiliteit','meetcontrole','tariefcontrole','zonnefallback','dashboardbeheer')])]),
       view('Besparing','besparing','mdi:cash-multiple',[entities('Vier contractscenario’s',cost),markdown('Onvolledige meetperiodes zijn geen factuurtotalen. De virtuele accu is een simulatie.')]),

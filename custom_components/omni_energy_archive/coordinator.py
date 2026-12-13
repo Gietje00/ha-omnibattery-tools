@@ -53,7 +53,7 @@ async def setup_management(hass,entry):
                 return "Evaluatie bevestigd: "+str(state.attributes["evaluation_time"])
             await asyncio.sleep(1)
         raise HomeAssistantError("Geen nieuwe bevestigde evaluatietijd binnen 135 seconden.")
-    queue.handlers["reevaluate"]=reevaluate
+    register(hass,queue,"reevaluate",reevaluate)
     from .setup_checks import checks
     from .bootstrap import install_packages
     from .dashboard_bootstrap import ensure_dashboard

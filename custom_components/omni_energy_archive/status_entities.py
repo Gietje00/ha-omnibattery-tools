@@ -1,4 +1,4 @@
-"""Diagnostic sensors on the same management device; no duplicate archive."""
+"""Live diagnostic sensors on the existing YAML archive platform."""
 from homeassistant.components.sensor import SensorEntity
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.core import callback
@@ -24,8 +24,12 @@ class StatusSensor(SensorEntity):
         await super().async_added_to_hass()
         self.queue.listeners.add(self.changed)
         if self.key=='installatie':
-            self.async_on_remove(async_track_time_interval(self.hass,lambda now:self.changed(),timedelta(seconds=15)))
+            self.async_on_remove(async_track_time_interval(self.hass,self.tick,timedelta(seconds=15)))
         self.async_on_remove(lambda:self.queue.listeners.discard(self.changed))
+        self.changed()
+
+    @callback
+    def tick(self,_now):
         self.changed()
 
     @callback

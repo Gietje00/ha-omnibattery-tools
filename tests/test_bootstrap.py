@@ -26,7 +26,8 @@ class BootstrapTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):install_packages(p)
             self.assertEqual(c.read_text(),'homeassistant: !include local.yaml\n')
     def test_fresh_dashboard_and_idempotence(self):
-        cfg=default_dashboard();self.assertEqual(refine_v3(cfg),cfg)
+        import copy
+        cfg=default_dashboard();self.assertEqual(refine_v3(copy.deepcopy(cfg)),cfg)
         self.assertIn('stroomstoring',[v['path'] for v in cfg['views']])
         with tempfile.TemporaryDirectory() as t:
             path=create_file(t);self.assertEqual(json.loads(path.read_text()),cfg)

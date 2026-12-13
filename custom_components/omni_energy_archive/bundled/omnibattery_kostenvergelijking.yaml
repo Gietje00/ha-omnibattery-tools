@@ -58,7 +58,7 @@ template:
         {% set stock_ok = is_number(stock_raw) and stock_unit in ['Wh','kWh'] and stock_raw|float(0) >= 0 %}
         {% set stock = stock_raw|float(0) / (1000 if stock_unit == 'Wh' else 1) %}
         {% set previous_rates = old.get('rates',[]) %}
-        {% set continuous = 0 < dt <= 75 and not (trigger is defined and trigger.platform == 'homeassistant') %}
+        {% set continuous = 0 < dt <= 75 and not (trigger is defined and trigger.platform == 'homeassistant') and old.get('source_ids',ids) == ids and old.get('stock_source',stock_id) == stock_id %}
         {% set good = continuous and ns.valid and old.get('valid',false) and previous_rates|length == 8 %}
         {% set stock_good = good and stock_ok and old.get('stock_ok',false) %}
         {% set delta_stock = (stock - old.get('stock',stock)|float(stock)) * (old.get('ref',ref)|float(ref)) if stock_good else 0 %}
@@ -81,7 +81,7 @@ template:
           {% set row = {'key':key,'amounts':inc.values,'measured_s':((prev.get('measured_s',0) if same else 0) + (elapsed if good else 0))|round(1),'missing_s':((prev.get('missing_s',0) if same else 0) + (0 if good else elapsed))|round(1),'stock_missing_s':((prev.get('stock_missing_s',0) if same else 0) + (elapsed if good and not stock_good else 0))|round(1)} %}
           {% set ns.buckets = dict(ns.buckets.items()|list + [(period,row)]) %}
         {% endfor %}
-        {{ {'ts':t,'first':old.get('first',now().isoformat()),'rates':rates,'valid':ns.valid,'power_valid':ns.power_valid,'buy':b if is_number(buy) and state_attr('sensor.omnibattery_inkoopprijs','unit_of_measurement') in ['€/kWh','EUR/kWh'] else none,'sell':s if is_number(sell) and state_attr('sensor.omnibattery_terugleverprijs','unit_of_measurement') in ['€/kWh','EUR/kWh'] else none,'stock_ok':stock_ok,'stock':stock,'ref':ref,'grid_kw':grid,'load_kw':load,'pv_kw':pv,'without_kw':no_bat,'bad':ns.bad,'buckets':ns.buckets} }}
+        {{ {'ts':t,'source_ids':ids,'stock_source':stock_id,'first':old.get('first',now().isoformat()),'rates':rates,'valid':ns.valid,'power_valid':ns.power_valid,'buy':b if is_number(buy) and state_attr('sensor.omnibattery_inkoopprijs','unit_of_measurement') in ['€/kWh','EUR/kWh'] else none,'sell':s if is_number(sell) and state_attr('sensor.omnibattery_terugleverprijs','unit_of_measurement') in ['€/kWh','EUR/kWh'] else none,'stock_ok':stock_ok,'stock':stock,'ref':ref,'grid_kw':grid,'load_kw':load,'pv_kw':pv,'without_kw':no_bat,'bad':ns.bad,'buckets':ns.buckets} }}
 - sensor:
   - name: OmniBattery kosten met accu vandaag
     unique_id: omni_fin_met_vandaag_v1

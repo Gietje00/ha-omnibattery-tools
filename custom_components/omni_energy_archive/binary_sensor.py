@@ -85,6 +85,14 @@ class GridOutage(BinarySensorEntity):
         self.async_on_remove(self.remove_watch)
         await self.tick()
 
+    async def async_will_remove_from_hass(self):
+        self.stopped=True
+        async with self.lock:
+            for _,_,row,_,_ in self.pending:row.update(status='Onderbroken',detail='Integratie ontladen; niet uitgevoerd.')
+            self.pending.clear()
+            await self.save()
+        await super().async_will_remove_from_hass()
+
     @callback
     def remove_watch(self):
         self.stopped=True
@@ -136,11 +144,12 @@ class GridOutage(BinarySensorEntity):
             if self.signature!=signature:
                 if self.machine.active:self.append('config','Controleren','Detectiebron gewijzigd tijdens storing; geen automatisch herstel.')
                 self.machine=Outage();self.signature=signature
+                for _,_,row,_,_ in self.pending:row.update(status='Overgeslagen',detail='Detectiebron gewijzigd.')
                 self.pending.clear()
                 await self.save()
             self.enabled=bool(opt.get('outage_enabled') and source and source!=self.entity_id)
             source_state=self.source(opt)
-            signal=grid_signal(source_state.state if source_state else None,signature[1]) if self.enabled else None
+            signal=grid_signal(source_state.state if source_state and not source_state.attributes.get('restored') else None,signature[1]) if self.enabled and self.hass.is_running else None
             self.last_state=signal
             soc=numeric(self.read('sensor.omnibattery_system_soc'))
             thresholds=[('level'+str(i),float(opt.get('outage_level'+str(i),default))) for i,default in ((1,50),(2,25),(3,15))]
@@ -171,7 +180,7 @@ class GridOutage(BinarySensorEntity):
                 ev,script,row,incident,signature=self.pending.popleft()
                 opt=self.options()
                 source=self.source(opt)
-                signal=grid_signal(source.state if source else None,opt.get('outage_when','off'))
+                signal=grid_signal(source.state if source and not source.attributes.get('restored') else None,opt.get('outage_when','off')) if self.hass.is_running else None
                 expected=ev!='recovery'
                 if (not opt.get('outage_enabled') or not self.enabled or tuple(self.signature)!=signature or self.machine.started!=incident
                         or self.machine.active!=expected or signal is not expected):
@@ -226,6 +235,6 @@ class GridOutage(BinarySensorEntity):
         self._attr_extra_state_attributes=attrs
         # A one-second detection timer must not create one-second Recorder writes.
         payload=(self._attr_available,self._attr_is_on,attrs)
-        if payload!=getattr(self,'_published',None):
+        if not self.stopped and payload!=getattr(self,'_published',None):
             self._published=payload
             self.async_write_ha_state()

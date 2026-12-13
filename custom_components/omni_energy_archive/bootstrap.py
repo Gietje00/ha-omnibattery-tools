@@ -36,19 +36,23 @@ def install_packages(root):
     journal.mkdir(parents=True,exist_ok=False)
     atomic(journal/'configuration.yaml',before)
     created=[]
+    marker=folder/'omni_tools_initial_setup.yaml'
+    marker_content=b'input_boolean:\n  omni_tools_fresh_install:\n    name: OmniBattery Tools nieuwe installatie\n    initial: true\n'
+    if marker.exists() or marker.is_symlink():raise RuntimeError('Bestaande installatiemarkering gevonden.')
     try:
         for name in ACTIVE:
             dest=folder/name
             if dest.exists() or dest.is_symlink():raise RuntimeError('Package ondertussen aangemaakt: '+name)
             atomic(dest,('!include ../custom_components/omni_energy_archive/bundled/'+name+'\n').encode())
             created.append(dest)
+        atomic(marker,marker_content);created.append(marker)
         if add_include:
             if cfg.read_bytes()!=before:raise RuntimeError('Configuratie ondertussen gewijzigd.')
             atomic(cfg,before.rstrip()+b'\n\nhomeassistant:\n  packages: !include_dir_named packages\n')
         atomic(journal/'bootstrap.json',json.dumps({'created':[str(p.relative_to(root)) for p in created],'added_include':add_include},indent=2).encode())
     except BaseException:
         for p in created:
-            expected=('!include ../custom_components/omni_energy_archive/bundled/'+p.name+'\n').encode()
+            expected=marker_content if p==marker else ('!include ../custom_components/omni_energy_archive/bundled/'+p.name+'\n').encode()
             if p.is_file() and p.read_bytes()==expected:p.unlink()
         if add_include and cfg.read_bytes()==before.rstrip()+b'\n\nhomeassistant:\n  packages: !include_dir_named packages\n':atomic(cfg,before)
         raise
