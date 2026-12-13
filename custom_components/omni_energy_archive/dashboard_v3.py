@@ -24,7 +24,7 @@ WIZARD="""{% set p=state_attr('sensor.omni_tools_stappenplan','steps') or [] %}
 {% elif not c %}## Welkom bij OmniBattery Tools
 De basis is aangemaakt. Installeer de packages indien nodig, controleer de configuratie en herstart Home Assistant.
 {% else %}## Installatie & configuratie
-Controleer de bronentiteiten en tarieven hieronder. Start daarna de installatieassistent.
+Controleer de bronentiteiten en tarieven hieronder en zet de bevestiging aan. Start daarna de installatieassistent.
 {% endif %}
 {% for x in c %}{{ '✅' if x.ok else '❌' if x.required else 'ℹ️' }} **{{ x.label }}** — {{ x.detail }}
 {% endfor %}
@@ -80,12 +80,13 @@ def outage_section():
 def wizard_section():
     return section([heading('OmniBattery Tools · installatieassistent'),markdown(WIZARD),
         action('Packages installeren','mdi:package-down','install_packages'),
+        markdown("{% set b='button.omni_tools_install_packages' %}{% if state_attr(b,'detail') %}**Packages:** {{ state_attr(b,'detail') }}{% endif %}"),
         action('Installatie starten / opnieuw','mdi:play-circle','start_setup'),
         action('Onderhoud starten','mdi:wrench','start_maintenance'),
         action('Zelfdiagnose','mdi:check-decagram','self_check'),
         link('Integratie configureren','mdi:cog','/config/integrations'),
         entities('Bronnen · vul de juiste sensor-ID in',['input_text.omni_tools_'+k+'_source' for k in ('price','grid','load','pv','stock')]),
-        entities('Contracttarieven',['input_number.omni_allin_opslag','input_number.omni_export_aftrek','input_number.omni_export_btw_factor','input_number.omni_archief_buy','input_number.omni_archief_sell','input_number.omni_archief_fee']),
+        entities('Contracttarieven',['input_number.omni_allin_opslag','input_number.omni_export_aftrek','input_number.omni_export_btw_factor','input_number.omni_archief_buy','input_number.omni_archief_sell','input_number.omni_archief_fee','input_boolean.omni_tools_config_confirmed']),
         markdown('De bron-ID’s worden in de beheerde packages gebruikt. Controleer tarieven en eenheden; koppel de berekende inkoop- en terugleverprijs zo nodig zelf aan de originele OmniBattery. Historische gegevens worden niet overschreven.'),
         markdown("{% for x in (state_attr('sensor.omni_tools_geschiedenis','history') or [])|reverse %}**{{ x.action }} · {{ x.status }}** — {{ x.get('ended','') }}\\n{{ x.get('detail','') }}\\n\\n{% else %}Nog geen acties geregistreerd.{% endfor %}".replace('\\n','\n'),'Actiegeschiedenis')])
 def replace_section(v,new):

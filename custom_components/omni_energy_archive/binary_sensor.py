@@ -92,6 +92,8 @@ class GridOutage(BinarySensorEntity):
 
     @callback
     def source_changed(self,event):
+        old=event.data.get('old_state');new=event.data.get('new_state')
+        if (old.state if old else None)==(new.state if new else None):return
         self.machine.candidate=None
         self.hass.async_create_task(self.tick())
 
@@ -171,7 +173,7 @@ class GridOutage(BinarySensorEntity):
                 source=self.source(opt)
                 signal=grid_signal(source.state if source else None,opt.get('outage_when','off'))
                 expected=ev!='recovery'
-                if (not self.enabled or tuple(self.signature)!=signature or self.machine.started!=incident
+                if (not opt.get('outage_enabled') or not self.enabled or tuple(self.signature)!=signature or self.machine.started!=incident
                         or self.machine.active!=expected or signal is not expected):
                     row.update(status='Overgeslagen',detail='Netstatus of instellingen gewijzigd; geen verouderde actie.')
                     await self.save();self.publish(opt);continue

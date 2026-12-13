@@ -22,10 +22,10 @@ template:
         {% if old is not mapping %}{% set old = {} %}{% endif %}
         {% set t = as_timestamp(now()) %}
         {% set dt = t - (old.get('ts', t) | float(t)) %}
-        {% set ids = ['sensor.p1_meter_vermogen','sensor.omnibattery_home_consumption','sensor.kwh_meter_productievermogen'] %}
+        {% set ids = [(states('input_text.omni_tools_grid_source') if states('input_text.omni_tools_grid_source').startswith('sensor.') else 'sensor.p1_meter_vermogen'),(states('input_text.omni_tools_load_source') if states('input_text.omni_tools_load_source').startswith('sensor.') else 'sensor.omnibattery_home_consumption'),(states('input_text.omni_tools_pv_source') if states('input_text.omni_tools_pv_source').startswith('sensor.') else 'sensor.kwh_meter_productievermogen')] %}
         {% set buy = states('sensor.omnibattery_inkoopprijs') %}
         {% set sell = states('sensor.omnibattery_terugleverprijs') %}
-        {% set stock_id = 'sensor.omnibattery_system_stored_energy' %}
+        {% set stock_id = (states('input_text.omni_tools_stock_source') if states('input_text.omni_tools_stock_source').startswith('sensor.') else 'sensor.omnibattery_system_stored_energy') %}
         {% set stock_raw = states(stock_id) %}
         {% set stock_unit = state_attr(stock_id,'unit_of_measurement') %}
         {% set ref = 0.35 %}

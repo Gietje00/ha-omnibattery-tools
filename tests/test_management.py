@@ -10,8 +10,8 @@ class ManagementTests(unittest.IsolatedAsyncioTestCase):
         return SimpleNamespace(auth=SimpleNamespace(async_get_user=AsyncMock(return_value=SimpleNamespace(is_admin=admin))),services=SimpleNamespace(has_service=Mock(return_value=available),async_call=AsyncMock()),states=SimpleNamespace(get=Mock(return_value=SimpleNamespace(state='off'))))
     async def test_all_buttons_dispatch_existing_services(self):
         h=self.make_hass();context=SimpleNamespace(user_id='admin');lock=asyncio.Lock()
-        self.assertEqual(len(ACTIONS),11)
-        self.assertEqual(len({a.key for a in ACTIONS}),11)
+        self.assertEqual(len(ACTIONS),16)
+        self.assertEqual(len({a.key for a in ACTIONS}),16)
         for a in ACTIONS:
             await dispatch(h,a,context,lock)
             h.services.async_call.assert_awaited_with(a.domain,a.target_service,{'entity_id':a.entity_id} if a.entity_id else {},blocking=True,context=context)

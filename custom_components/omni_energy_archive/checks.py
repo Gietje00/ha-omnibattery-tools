@@ -56,3 +56,14 @@ def solar_estimate(payload,kwp,factor,now):
         n=numeric(v)
         if end>now and n is not None and n>=0:rows.append({'start':start.isoformat(),'end':end.isoformat(),'kwh':round(n/1000*kwp*factor,4)})
     return rows
+
+def tariff_status(quality):
+    today=[quality[x] for x in ('buy_raw_today','sell_raw_today')]
+    tomorrow=[quality[x] for x in ('buy_raw_tomorrow','sell_raw_tomorrow')]
+    if not all(x['complete'] for x in today):
+        return 'onvolledig','Vandaag mist geldige kwartieren; controleer tijdzone, eenheden, gaten en overlap.'
+    if all(x['complete'] for x in tomorrow):
+        return 'ok','Vandaag en morgen volledig.'
+    if all(x['received']==0 and x['invalid']==0 for x in tomorrow):
+        return 'morgen niet gepubliceerd','Vandaag volledig; wacht op publicatie van morgen.'
+    return 'onvolledig','Morgen heeft gedeeltelijke, ongeldige of overlappende kwartieren.'

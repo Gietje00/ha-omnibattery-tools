@@ -1,6 +1,29 @@
 sensor:
 - platform: omni_energy_archive
+input_text:
+  omni_tools_price_source:
+    name: OmniBattery Tools prijsbron
+    max: 255
+    mode: text
+  omni_tools_grid_source:
+    name: OmniBattery Tools netvermogen
+    max: 255
+    mode: text
+  omni_tools_load_source:
+    name: OmniBattery Tools huisverbruik
+    max: 255
+    mode: text
+  omni_tools_pv_source:
+    name: OmniBattery Tools zonneproductie
+    max: 255
+    mode: text
+  omni_tools_stock_source:
+    name: OmniBattery Tools accuvoorraad
+    max: 255
+    mode: text
 input_boolean:
+  omni_tools_config_confirmed:
+    name: OmniBattery Tools bronnen en contracttarieven gecontroleerd
   omni_tools_solar_enabled:
     name: OmniBattery Tools zonnefallback (Open-Meteo)
   omni_archief_ingesteld:

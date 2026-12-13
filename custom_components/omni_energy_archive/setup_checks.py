@@ -22,6 +22,7 @@ def checks(hass):
     add('omni','Originele OmniBattery',usable('sensor.omnibattery_system_soc'),'Accu-SOC beschikbaar' if usable('sensor.omnibattery_system_soc') else 'Installeer/configureer OmniBattery eerst.')
     helpers=['input_number.omni_allin_opslag','input_number.omni_archief_buy','input_text.omni_tools_price_source','sensor.omnibattery_kosten_logboek']
     add('packages','Packages en helpers',all(present(x) for x in helpers),'Ontbreekt: '+', '.join(x for x in helpers if not present(x)) if not all(present(x) for x in helpers) else 'Aanwezig')
+    add('confirmed','Contract en bronnen bevestigd',hass.states.is_state('input_boolean.omni_tools_config_confirmed','on'),'Controleer de bronentiteiten en eigen contracttarieven; zet de bevestiging aan in Beheer.')
     add('status','Live beheersensoren',all(present('sensor.omni_tools_'+k) for k in ('actie','stappenplan','geschiedenis')),'Actie, stappenplan en geschiedenis moeten geregistreerd zijn.')
     for key,(default,units) in SOURCES.items():
         entity=source_id(hass,key); s=state(entity)

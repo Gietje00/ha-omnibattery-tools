@@ -3,7 +3,7 @@ from pathlib import Path
 from datetime import datetime,date,timedelta,timezone
 from zoneinfo import ZoneInfo
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'custom_components'))
-from omni_energy_archive.checks import validate_day,gap_episodes,timeline_totals,solar_estimate
+from omni_energy_archive.checks import validate_day,gap_episodes,timeline_totals,solar_estimate,tariff_status
 from omni_energy_archive.dashboard import patch
 from omni_energy_archive.dashboard_manage import save_journal,read_restore
 class Checks(unittest.TestCase):
@@ -18,6 +18,12 @@ class Checks(unittest.TestCase):
     def test_gaps_and_totals(self):
         self.assertEqual(gap_episodes([(0,30,30),(30,60,30),(60,90,0),(90,120,30)])['count'],2)
         self.assertEqual(timeline_totals({'series':{'solar_actual_kwh':[.2,None],'solar_actual_coverage_s':[900,0]}})['solar_kwh'],.2)
+    def test_tariff_publication_status(self):
+        ok={'complete':True,'received':96,'invalid':0};empty={'complete':False,'received':0,'invalid':0};partial={'complete':False,'received':1,'invalid':0}
+        q=dict(buy_raw_today=ok,sell_raw_today=ok,buy_raw_tomorrow=empty,sell_raw_tomorrow=empty)
+        self.assertEqual(tariff_status(q)[0],'morgen niet gepubliceerd')
+        q['buy_raw_tomorrow']=partial;self.assertEqual(tariff_status(q)[0],'onvolledig')
+        q['buy_raw_tomorrow']=ok;q['sell_raw_tomorrow']=ok;self.assertEqual(tariff_status(q)[0],'ok')
     def test_solar(self):
         rows=solar_estimate({'hourly':{'time':['2026-12-12T12:00'],'shortwave_radiation':[500]}},4,.8,datetime(2026,12,12,10,tzinfo=timezone.utc))
         self.assertEqual(rows[0]['kwh'],1.6)

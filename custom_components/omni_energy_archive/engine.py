@@ -300,7 +300,18 @@ class Archive:
                     dt=max(0,row[0]-max(day,prev[0])); sec+=dt
                     for k,v in zip(energy,(max(prev[1],0),max(-prev[1],0),prev[2],prev[3])):energy[k]+=v*dt/3600
                 prev=row
-            return {'gaps':gaps,'independent_power_today':{k:round(v,4) if sec else None for k,v in energy.items()},'independent_coverage_h':round(sec/3600,3)}
+            # Diagnostic of current-day PV surplus; never change samples or replay.
+            surplus=0.0; covered=0.0; intervals=0; prev=None
+            for row in db.execute('SELECT ts,valid,load,pv,measured FROM samples WHERE ts>=? AND ts<=? ORDER BY ts',(day-MAX_GAP,now)):
+                if prev:
+                    dt=row[0]-prev[0]
+                    good=0<dt<=MAX_GAP and prev[1] and row[1]
+                    if good and prev[4] is not None and row[4] is not None:good=abs(row[4]-prev[4]-dt)<=.25
+                    if good and prev[2] is not None and prev[3] is not None:
+                        elapsed=max(0,row[0]-max(day,prev[0]));covered+=elapsed
+                        if prev[3]>prev[2]:surplus+=(prev[3]-prev[2])*elapsed/3600;intervals+=1
+                prev=row
+            return {'virtual_solar_surplus':{'kwh':round(surplus,4) if covered else None,'intervals':intervals,'coverage_h':round(covered/3600,3),'period':'vandaag'},'gaps':gaps,'independent_power_today':{k:round(v,4) if sec else None for k,v in energy.items()},'independent_coverage_h':round(sec/3600,3)}
     def backup(self, directory, now):
         directory=Path(directory); directory.mkdir(parents=True,exist_ok=True)
         name='archive-'+datetime.fromtimestamp(now,self.zone).strftime('%Y%m%d-%H%M%S')+'.sqlite3'

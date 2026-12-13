@@ -86,6 +86,11 @@ def patch(cfg, phone_path='/dashboard-telefoon/0'):
     else:
         from dashboard_v2 import refine
     cfg=refine(cfg,phone_path,notes,SOC_JS,flow_js)
+    if __package__:
+        from .dashboard_v3 import refine_v3
+    else:
+        from dashboard_v3 import refine_v3
+    cfg=refine_v3(cfg)
     # report any complex JS, markdown, conditional or action references left untouched
     raw=json.dumps(cfg,ensure_ascii=False)
     for key in (*MISSING,*REMOVED):
