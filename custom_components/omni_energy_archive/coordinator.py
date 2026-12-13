@@ -56,7 +56,7 @@ async def setup_management(hass,entry):
     queue.handlers["reevaluate"]=reevaluate
     async def schedule(_now):
         if queue.busy or queue.closed or not hass.is_running:return
-        opt=entry.options
+        opt=hass.config_entries.async_get_entry(entry.entry_id).options
         if opt.get("auto_dashboard",False) and queue.handlers.get("apply_dashboard"):
             row=queue.results.get("apply_dashboard",{})
             marker=queue.results.get("_auto_dashboard",{})

@@ -100,6 +100,7 @@ class ToolsOptions(config_entries.OptionsFlow):
                     await self.hass.services.async_call(domain,service,data,blocking=True,context=context)
                 try:
                     await admin(self.hass,context)
+                    if q.busy:raise RuntimeError('Er loopt al onderhoud.')
                     # Serialize all settings writes through the same coordinator.
                     async def apply(call):
                         try:

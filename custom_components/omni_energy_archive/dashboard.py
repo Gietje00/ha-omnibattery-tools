@@ -92,15 +92,19 @@ def patch(cfg, phone_path='/dashboard-telefoon/0'):
         if key in raw:notes.append('HANDMATIG NAKIJKEN: '+key+' (complexe verwijzing)')
     return cfg,notes
 
-def export_dashboard(config):
-    source=Path(config)/'.storage'/'lovelace.dashboard_omnibattery'
-    data=json.loads(source.read_text()); cfg=data['data']['config']
+def find_phone_path(config):
     phone_path='/dashboard-telefoon/0'
     dashboards=Path(config)/'.storage'/'lovelace_dashboards'
     if dashboards.is_file():
         items=json.loads(dashboards.read_text()).get('data',{}).get('items',[])
         found=[x.get('url_path') for x in items if str(x.get('title','')).casefold()=='telefoon' and x.get('url_path')]
         if len(found)==1:phone_path='/'+found[0]+'/0'
+    return phone_path
+
+def export_dashboard(config):
+    source=Path(config)/'.storage'/'lovelace.dashboard_omnibattery'
+    data=json.loads(source.read_text()); cfg=data['data']['config']
+    phone_path=find_phone_path(config)
     new,notes=patch(cfg,phone_path)
     notes.append('Terugknop Telefoon: '+phone_path+' (controleer route)')
     folder=Path(config)/'omnibattery'/'dashboards'; folder.mkdir(parents=True,exist_ok=True)

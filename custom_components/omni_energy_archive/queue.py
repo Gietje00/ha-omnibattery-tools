@@ -1,10 +1,14 @@
 """Single serial coordinator for manual and scheduled maintenance."""
 import asyncio
 from collections import deque
+import copy
+import logging
+_LOGGER=logging.getLogger(__name__)
 from datetime import datetime, timezone
 from .management import ACTIONS
 
 NAMES={a.key:a.name for a in ACTIONS}
+NAMES['settings']='Instellingen opslaan'
 INSTALL=("backup","check_files","prepare_dashboard","apply_dashboard","import_history","recalculate","reevaluate","backup")
 MAINTENANCE=("backup","check_files","import_history","recalculate")
 def stamp():
@@ -36,19 +40,22 @@ class ActionQueue:
                 row.update(status="Onderbroken",ended=stamp(),detail="Home Assistant herstart; controleer het resultaat en voer opnieuw uit.")
         if self.plan.get("status") in ("Bezig","Wachtrij"):
             self.plan["status"]="Onderbroken"
+            for step in self.plan.get('steps',[]):
+                if step.get('status') in ('Bezig','Wachtrij'):step['status']='Onderbroken'
 
     @property
     def busy(self):
         return bool(self.current or self.pending)
 
     def snapshot(self):
-        return {"results":self.results,"history":self.history[-100:],"plan":self.plan,
+        return {"results":copy.deepcopy(self.results),"history":copy.deepcopy(self.history[-100:]),"plan":copy.deepcopy(self.plan),
                 "current":self.current[0] if self.current else None,
                 "queue":[job[0] for job in self.pending],"persistence_error":self.persistence_error}
 
     def notify(self):
         for cb in tuple(self.listeners):
-            cb()
+            try:cb()
+            except Exception:_LOGGER.exception('Statuslistener mislukt')
 
     async def persist(self):
         async with self._save_lock:
@@ -145,6 +152,9 @@ class ActionQueue:
             self.results[key]=row
             if not future.done():future.set_result(row)
         self.pending.clear()
-        if self.plan.get("status") in ("Wachtrij","Bezig"):self.plan["status"]="Onderbroken"
+        if self.plan.get("status") in ("Wachtrij","Bezig"):
+            self.plan["status"]="Onderbroken"
+            for step in self.plan.get('steps',[]):
+                if step.get('status')=='Wachtrij':step['status']='Onderbroken'
         # Do not cancel an in-flight executor/database transaction.
         await self.persist()

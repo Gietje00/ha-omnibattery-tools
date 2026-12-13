@@ -35,7 +35,9 @@ async def manage(hass,operation):
     current=validate_config(copy.deepcopy(await dashboard.async_load(False)))
     folder=root/'omnibattery'/'dashboards'/'updates'
     if operation=='apply_dashboard':
-        new,notes=await hass.async_add_executor_job(patch,current,'/dashboard-telefoon/0')
+        from .dashboard import find_phone_path
+        phone_path=await hass.async_add_executor_job(find_phone_path,root)
+        new,notes=await hass.async_add_executor_job(patch,current,phone_path)
         validate_config(new)
         if new==current:return {'message':'Dashboard al actueel'}
         journal=await hass.async_add_executor_job(save_journal,folder,current,new)
