@@ -2,7 +2,9 @@
 import copy,json,hashlib,time
 from pathlib import Path
 from .maintenance import atomic,migrate,archive_old_files
-from .dashboard import patch
+from .dashboard import patch,find_phone_path
+from .dashboard_bootstrap import ensure_dashboard,managed_path,PATH
+from .dashboard_v3 import refine_v3
 def fingerprint(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
 def validate_config(value):
@@ -19,6 +21,40 @@ def read_restore(folder,current):
     file=entries[-1];journal=json.loads(file.read_text())
     if fingerprint(current)!=journal['after_hash']:raise RuntimeError('Dashboard is gewijzigd sinds laatste update; herstel geweigerd')
     return file,validate_config(journal['before'])
+async def dashboard_info(hass):
+    from homeassistant.components.lovelace.const import LOVELACE_DATA
+    from homeassistant.components.lovelace.dashboard import LovelaceStorage,LovelaceYAML
+    data=hass.data.get(LOVELACE_DATA)
+    dashboard=getattr(data,'dashboards',{}).get(PATH)
+    if dashboard is None:
+        await ensure_dashboard(hass)
+        dashboard=getattr(data,'dashboards',{}).get(PATH)
+    if isinstance(dashboard,LovelaceStorage):return dashboard,False
+    if isinstance(dashboard,LovelaceYAML) and Path(dashboard.path)==managed_path(hass.config.path()):return dashboard,True
+    raise RuntimeError('Geen beheerd OmniBattery-dashboard; persoonlijk YAML-dashboard blijft ongemoeid.')
+
+def proposed(current,phone_path,managed):
+    if managed:return refine_v3(copy.deepcopy(current)),['Beheerd native dashboard bijgewerkt']
+    return patch(current,phone_path)
+
+def write_proposal(root,current,new,notes):
+    folder=root/'omnibattery'/'dashboards'
+    stamp=str(time.time_ns())
+    path=folder/f'dashboard-voorstel-{stamp}.json'
+    atomic(folder/f'dashboard-origineel-{stamp}.json',json.dumps(current,ensure_ascii=False,indent=2).encode())
+    atomic(path,json.dumps(new,ensure_ascii=False,indent=2).encode())
+    atomic(folder/f'dashboard-controle-{stamp}.txt',('\n'.join(notes)+'\n').encode())
+    return str(path)
+
+async def prepare_dashboard_live(hass):
+    root=Path(hass.config.path())
+    dashboard,managed=await dashboard_info(hass)
+    current=validate_config(copy.deepcopy(await dashboard.async_load(False)))
+    phone=await hass.async_add_executor_job(find_phone_path,root)
+    new,notes=await hass.async_add_executor_job(proposed,current,phone,managed)
+    validate_config(new)
+    return await hass.async_add_executor_job(write_proposal,root,current,new,notes)
+
 async def manage(hass,operation):
     root=Path(hass.config.path())
     if operation=='archive_old_files':
@@ -27,17 +63,12 @@ async def manage(hass,operation):
     if operation=='check_files':
         plan=await hass.async_add_executor_job(migrate,root)
         return {'plan':plan}
-    from homeassistant.components.lovelace.const import LOVELACE_DATA
-    from homeassistant.components.lovelace.dashboard import LovelaceStorage
-    data=hass.data.get(LOVELACE_DATA)
-    dashboard=getattr(data,'dashboards',{}).get('dashboard-omnibattery')
-    if not isinstance(dashboard,LovelaceStorage):raise RuntimeError('Opslagdashboard niet gevonden; gebruik dashboardvoorstel')
+    dashboard,managed=await dashboard_info(hass)
     current=validate_config(copy.deepcopy(await dashboard.async_load(False)))
     folder=root/'omnibattery'/'dashboards'/'updates'
     if operation=='apply_dashboard':
-        from .dashboard import find_phone_path
         phone_path=await hass.async_add_executor_job(find_phone_path,root)
-        new,notes=await hass.async_add_executor_job(patch,current,phone_path)
+        new,notes=await hass.async_add_executor_job(proposed,current,phone_path,managed)
         validate_config(new)
         if new==current:return {'message':'Dashboard al actueel'}
         journal=await hass.async_add_executor_job(save_journal,folder,current,new)
@@ -46,7 +77,16 @@ async def manage(hass,operation):
         notes=['Vorige dashboardconfiguratie hersteld']
     else:raise RuntimeError('Onbekende actie')
     if fingerprint(await dashboard.async_load(False))!=fingerprint(current):raise RuntimeError('Dashboard tussentijds gewijzigd; niets opgeslagen')
-    await dashboard.async_save(new)
-    if fingerprint(await dashboard.async_load(False))!=fingerprint(new):raise RuntimeError('Dashboardcontrole na opslaan mislukt')
+    if managed:
+        def save_managed():
+            path=managed_path(root)
+            if fingerprint(json.loads(path.read_text()))!=fingerprint(current):raise RuntimeError('Beheerd dashboard tussentijds gewijzigd.')
+            atomic(path,json.dumps(new,ensure_ascii=False,indent=2).encode())
+        await hass.async_add_executor_job(save_managed)
+        await dashboard.async_load(True)
+        dashboard._config_updated()
+    else:
+        await dashboard.async_save(new)
+    if fingerprint(await dashboard.async_load(True))!=fingerprint(new):raise RuntimeError('Dashboardcontrole na opslaan mislukt; back-up behouden.')
     if operation=='restore_dashboard':await hass.async_add_executor_job(journal.rename,journal.with_suffix('.restored'))
     return {'journal':str(journal),'changes':notes}

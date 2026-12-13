@@ -81,8 +81,8 @@ def wizard_section():
     return section([heading('OmniBattery Tools · installatieassistent'),markdown(WIZARD),
         action('Packages installeren','mdi:package-down','install_packages'),
         markdown("{% set b='button.omni_tools_install_packages' %}{% if state_attr(b,'detail') %}**Packages:** {{ state_attr(b,'detail') }}{% endif %}"),
-        action('Installatie starten / opnieuw','mdi:play-circle','start_setup'),
-        action('Onderhoud starten','mdi:wrench','start_maintenance'),
+        {'type':'conditional','conditions':[{'condition':'state','entity':'sensor.omni_tools_installatie','state_not':'Gereed'}],'card':action('Installatie starten / opnieuw','mdi:play-circle','start_setup')},
+        {'type':'conditional','conditions':[{'condition':'state','entity':'sensor.omni_tools_installatie','state':'Gereed'}],'card':action('Onderhoud starten','mdi:wrench','start_maintenance')},
         action('Zelfdiagnose','mdi:check-decagram','self_check'),
         link('Integratie configureren','mdi:cog','/config/integrations'),
         entities('Bronnen · vul de juiste sensor-ID in',['input_text.omni_tools_'+k+'_source' for k in ('price','grid','load','pv','stock')]),
@@ -101,7 +101,22 @@ def refine_v3(cfg):
     beheer=next((v for v in views if v.get('path')=='beheer'),None)
     if beheer is None:
         beheer=view('Beheer','beheer','mdi:cog',[]);views.append(beheer)
-    if beheer.get('type')=='sections':replace_section(beheer,wizard_section())
+    if beheer.get('type')=='sections':
+        replace_section(beheer,wizard_section())
+        if not any(s.get('cards') and s['cards'][0].get('heading')=='OmniBattery Tools · beheer' for s in beheer.get('sections',[])):
+            beheer['sections'].append(section([heading('OmniBattery Tools · beheer','mdi:cog'),
+                entities('Status en controles',['sensor.omni_archief_status','sensor.omni_archief_compatibiliteit','sensor.omni_archief_meetcontrole','sensor.omni_archief_tariefcontrole','sensor.omni_archief_zonnefallback','sensor.omni_archief_dashboardbeheer']),
+                *[action(n,i,k) for n,i,k in [('Dashboardvoorstel','mdi:file-document-edit','prepare_dashboard'),('Dashboard bijwerken','mdi:update','apply_dashboard'),('Dashboard herstellen','mdi:history','restore_dashboard'),('Back-up maken','mdi:database-lock','backup'),('Historie importeren','mdi:database-import','import_history'),('Herberekenen','mdi:calculator','recalculate'),('CSV exporteren','mdi:file-delimited','export_csv'),('Bestanden controleren','mdi:folder-check','check_files'),('Zonnefallback verversen','mdi:weather-sunny','refresh_solar')]]]))
+    diagnose=next((v for v in views if v.get('path')=='diagnostiek' and v.get('type')=='sections'),None)
+    if diagnose:
+        replace_section(diagnose,section([heading('OmniBattery Tools · meetkwaliteit','mdi:check-decagram'),markdown("""{% set t='sensor.omni_archief_tariefcontrole' %}**Tarieven:** {{ states(t) }} — {{ state_attr(t,'uitleg') or 'Wacht op controle.' }}
+{% set m='sensor.omni_archief_meetcontrole' %}
+**Kostenverschil:** {{ state_attr(m,'cost_difference') }} EUR · **Zonverschil:** {{ state_attr(m,'solar_difference_kwh') }} kWh
+{% set v=state_attr(m,'virtual_solar_surplus') or {} %}**Gemeten PV-overschot vandaag:** {{ v.get('kwh','Onbekend') }} kWh · {{ v.get('coverage_h','–') }} uur dekking.
+{% if state_attr(m,'virtual_uncertain') %}Virtuele voorraadcorrectie onzeker door meetgaten.{% endif %}
+{{ state_attr(m,'comparison_note') or '' }}
+
+De controle wijzigt geen historische waarden. Gebruik gelijke meetperioden en controleer de bronmeters.""")]))
     outage=next((v for v in views if v.get('path')=='stroomstoring'),None)
     if outage is None:
         views.append({'title':'Stroomstoring','path':'stroomstoring','icon':'mdi:flash-alert','type':'sections','max_columns':2,'sections':[outage_section()]})
@@ -109,7 +124,9 @@ def refine_v3(cfg):
     overview=next((v for v in views if v.get('path')=='overzicht' and v.get('type')=='sections'),None)
     if overview:
         card={'type':'conditional','conditions':[{'condition':'state','entity':'sensor.omni_tools_installatie','state_not':'Gereed'}],'card':{'type':'markdown','title':'Installatie OmniBattery Tools','content':'Open [Installatie & beheer](/dashboard-omnibattery/beheer) om de bronnen en tarieven te controleren en de installatieassistent te starten.'}}
-        g=overview.setdefault('sections',[section([])])[0].setdefault('cards',[])
+        sections=overview.setdefault('sections',[])
+        if not sections:sections.append(section([]))
+        g=sections[0].setdefault('cards',[])
         if not any(x.get('card',{}).get('title')=='Installatie OmniBattery Tools' for x in g if isinstance(x,dict)):g.insert(0,card)
     return cfg
 def default_dashboard():

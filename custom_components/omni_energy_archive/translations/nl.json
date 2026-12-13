@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "OmniBattery Tools",
-        "description": "Voeg het beheerapparaat met knoppen toe. Het bestaande YAML-energiearchief en alle gegevens blijven behouden. Verwijder het bestaande package niet."
+        "description": "Voeg OmniBattery Tools toe. Bestaande packages, historie en dashboards blijven behouden. Bij een nieuwe installatie worden veilige standaardpackages en een beheerd dashboard voorbereid. Controleer en herstart Home Assistant indien nodig."
       }
     },
     "abort": {
@@ -24,16 +24,18 @@
           "tariffs": "Stroomtarieven",
           "battery": "Virtuele accu",
           "solar": "Zonneprognose",
-          "automatic": "Automatisch onderhoud"
+          "automatic": "Automatisch onderhoud",
+          "sources": "Bronentiteiten",
+          "outage": "Stroomstoring / noodbedrijf"
         }
       },
       "install": {
         "title": "Installatieassistent",
-        "description": "Start 8 stappen: back-up, bestandscontrole, dashboardvoorstel, dashboardupdate, historie-import, kostenberekening, laadplanning en eindback-up. Bij een fout stopt het plan. Je bevestigt ook de dashboardupdate. Een nieuw plan voert de stappen opnieuw veilig uit.\\n\\n{plan}\\n{steps}"
+        "description": "Start de installatieassistent na controle van bronnen en contracttarieven. Validatie, back-up, bestandscontrole, dashboard, import, herberekening, laadplanning en eindcontrole. Bij een fout stopt het plan.\\n\\n{plan}\\n{steps}"
       },
       "maintenance": {
         "title": "Onderhoudsassistent",
-        "description": "Start back-up, bestandscontrole, historie-import en kostenherberekening. Geen dashboardwijziging.\\n\\n{plan}\\n{steps}"
+        "description": "Back-up, bestandscontrole, historie-import, kostenherberekening en zelfdiagnose.\\n\\n{plan}\\n{steps}"
       },
       "status": {
         "title": "Actiestatus",
@@ -94,6 +96,37 @@
           "auto_backup": "Dagelijkse back-up",
           "auto_import": "Wekelijkse historie-import",
           "auto_dashboard": "Dashboard automatisch bijwerken per versie"
+        }
+      },
+      "sources": {
+        "title": "Bronentiteiten",
+        "description": "Selecteer de juiste lokale sensoren. De originele OmniBattery-configuratie wordt niet aangepast. Bevestig je tarieven in het dashboard.",
+        "data": {
+          "price": "Dynamische prijsbron (EUR/kWh)",
+          "grid": "P1-netvermogen (positief = afname)",
+          "load": "Huisverbruik",
+          "pv": "Zonneproductie",
+          "stock": "Opgeslagen accu-energie"
+        }
+      },
+      "outage": {
+        "title": "Stroomstoring / noodbedrijf",
+        "description": "Kies een betrouwbare lokale binary_sensor die echte netstatus meet. Unknown/unavailable en 0 W gelden niet als storing. Maak eerst eigen scripts via Home Assistant; alleen geselecteerde scripts worden uitgevoerd. Herstel is opt-in. Simulatie schakelt niets.",
+        "data": {
+          "outage_enabled": "Automatisch noodbedrijf inschakelen",
+          "outage_source": "Netstatussensor",
+          "outage_when": "Sensorstatus die een stroomstoring betekent",
+          "outage_delay": "Bevestigingstijd storing (s)",
+          "outage_recovery_delay": "Stabiele netstroom vóór herstel (s)",
+          "outage_load": "Optionele noodstroom-vermogenssensor",
+          "outage_level1": "SOC-niveau 1 (%)",
+          "outage_level2": "SOC-niveau 2 (%)",
+          "outage_level3": "SOC-niveau 3 (%)",
+          "outage_script_start": "Script bij begin storing",
+          "outage_script_level1": "Script bij SOC-niveau 1",
+          "outage_script_level2": "Script bij SOC-niveau 2",
+          "outage_script_level3": "Script bij SOC-niveau 3",
+          "outage_script_recovery": "Script bij stabiel netherstel"
         }
       }
     },

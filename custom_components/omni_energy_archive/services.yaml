@@ -30,3 +30,27 @@ refresh_solar:
 archive_old_files:
   name: Oude bestanden archiveren
   description: Verplaats uitsluitend bekende verouderde bestanden zonder gevonden verwijzingen naar het archief, met hersteljournal. Raakt geen packages of databases.
+
+install_packages:
+  name: Packages installeren
+  description: "Maak uitsluitend ontbrekende standaardpackages aan bij een nieuwe installatie. Controleer configuratie en herstart handmatig."
+
+start_setup:
+  name: Installatieassistent starten
+  description: "Start een gecontroleerd stappenplan; volg de live status."
+
+start_maintenance:
+  name: Onderhoudsassistent starten
+  description: "Start onderhoud en volg de live status."
+
+self_check:
+  name: Zelfdiagnose
+  description: "Controleer bronnen en installatie."
+
+validate_setup:
+  name: Configuratie valideren
+  description: "Controleer vereiste bronnen en registratie."
+
+simulate_outage:
+  name: Stroomstoring simuleren
+  description: "Droge test; schakelt geen apparaten en vuurt geen echte storingsevents af."

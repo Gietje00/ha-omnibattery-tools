@@ -1,3 +1,12 @@
+# 1.1.4 – Visuele installatieassistent en noodbedrijf
+
+- Live status via het bestaande YAML-sensorplatform, inclusief blijvende installatiestatus.
+- Native onboarding, bronselectie en validatie, expliciete tariefbevestiging, onderhoud en compacte terugknoppen. Eerste installatie kan veilige standaardpackages en een beheerd dashboard aanmaken.
+- Beheerwachtrij, dubbele planverzoeken dedupliceren, status en geschiedenis; bestaande archief-ID’s en rekenmodel behouden.
+- Optionele stroomstoringsdetectie via expliciet gekozen netstatussensor en scripts, drie SOC-niveaus, vertraagd herstel, lokale events, droge simulatie en historie. Geen hardware- of netomschakelcommando’s.
+- Tariefcontrole onderscheidt ontbrekende morgenpublicatie; extra kosten-, zon- en PV-overschotdiagnose. Geen verzonnen historie, geen automatische Recorder-wijziging.
+- Prerelease: native Home Assistant-runtime, bestaande persoonlijke database en daadwerkelijke noodstroominstallatie moeten afzonderlijk worden gevalideerd.
+
 # 1.1.3 – Installatie- en onderhoudsassistent
 
 - Native configuratiemenu met installatie, onderhoud, status, geschiedenis, dashboard/databeheer en bestaande tarief-, virtuele-accu- en zonnehelpers.

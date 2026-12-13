@@ -1,3 +1,26 @@
+# OmniBattery Tools 1.1.4 (releasekandidaat)
+
+Aanvulling op OmniBattery. Domein `omni_energy_archive` blijft behouden. Originele integratie en historische rekenregels blijven ongemoeid.
+
+## Nieuwe installatie
+1. Installeer en configureer de originele OmniBattery.
+2. Voeg deze repository toe aan HACS → Custom repositories → Integration. Installeer de release en herstart HA.
+3. Voeg **OmniBattery Tools** éénmalig toe via Instellingen → Apparaten & diensten → Integratie toevoegen.
+4. De integratie maakt bij een eenvoudige standaardconfiguratie de vier actieve packages aan en registreert het eigen beheerde dashboard in de zijbalk. Bij bestaande of complexe YAML stopt de pakketinstaller zonder overschrijven; zie knopstatus. Controleer de HA-configuratie en herstart indien nieuwe packages zijn aangemaakt. Geen automatische Core-herstart.
+5. Ga naar **OmniBattery Tools → Beheer**. Kies bronentiteiten (via Configureren → Bronentiteiten of op dashboard), controleer eigen contracttarieven, bevestig en start de installatieassistent. Bestaande tariefhelpers worden niet gereset. Koppel zo nodig zelf de afgeleide inkoop- en terugleverprijssensoren aan OmniBattery.
+6. Volg echte afgeronde stappen en laatste resultaat. Een herstart onderbreekt openstaande acties; voer opnieuw uit na controle.
+
+## Bestaande installatie
+Maak een volledige HA-back-up, update via HACS, controleer de configuratie en herstart. Laat bestaande YAML-includes en database staan. Klik **Dashboard bijwerken** (of start de assistent nadat alle vereiste controles slagen). Er wordt geen tweede database aangemaakt. Een bestaand storage-dashboard wordt gepatcht met back-up; een nieuw beheerd dashboard gebruikt native kaarten en een eigen JSON/YAML-bestand onder `/config/omnibattery/dashboards/`. Handmatig geconfigureerde andere YAML-dashboards worden geweigerd. Geavanceerde bestaande ApexCharts-grafieken blijven behouden; voor een nieuw native dashboard is ApexCharts niet vereist.
+
+## Stroomstoring (opt-in)
+Maak in HA scripts met de gewenste acties (bijvoorbeeld airco uit, geselecteerde lampen uit, melding versturen). Kies in OmniBattery Tools → Configureren → Stroomstoring een **lokale, betrouwbare binary_sensor** die werkelijk netstroom detecteert, de polariteit, bevestigingstijden, drie SOC-niveaus en de gewenste scripts bij begin, SOC-niveau en herstel. Geen bron gekozen of uitgeschakeld = geen noodacties. 0 W, unknown of unavailable worden nooit als bevestigde netstoring behandeld. Bij verlies van de bron tijdens een actieve storing worden geen nieuwe noodacties gestart en is herstel niet bevestigd. Simulatie is droog. Bij iedere bevestigde gebeurtenis wordt het lokale event `omni_tools_outage` met `phase` (start, level1, level2, level3, recovery) gepubliceerd; de binaire sensor is ook als automatiseringstrigger bruikbaar. Historie en afgeronde niveaus blijven behouden in HA Store, maximaal 100 gebeurtenissen. Scripts zijn expliciet door de gebruiker gekozen. Geen automatische snapshots of impliciete herinschakeling. Gebruik alleen veilige scripts; vermijd lange waits, bescherm essentiële apparaten en test met echte stroomvoorziening onder gecontroleerde omstandigheden. De geschatte noodduur is indicatief, niet gegarandeerd. Hardware, beveiliging en netomschakeling worden niet aangestuurd. HA, netwerk en detectiesensor moeten noodstroom hebben.
+
+## Kosten, historie en beperkingen
+De historische rekenregels zijn ongewijzigd. Meetgaten blijven zichtbaar; kosten/PV-verschillen worden gerapporteerd, niet automatisch gecorrigeerd. Virtueel PV-overschot vandaag is diagnostiek. Morgen nog niet gepubliceerd is anders dan een onvolledige prijslijst. Open-Meteo is indicatief en opt-in. Geen automatische Recorder-configuratie of verwijdering van historie. Native HA-runtime en echte noodstroomsituatie moeten nog in een installatie worden getest. Geen persoonlijke databases in GitHub.
+
+<details><summary>Oude installatie- en migratiehandleiding (1.1.0–1.1.3)</summary>
+
 # OmniBattery Tools
 
 Onafhankelijke aanvullende integratie voor Home Assistant met bestaand domein `omni_energy_archive`. Geen wijziging aan accusturing, originele OmniBattery HACS-integratie, .storage, P1- of Zendure-instellingen. Deze 1.1.0 is een releasekandidaat; eerst testen op de eigen installatie. Installatie blijft via bestaande YAML-sensorplatform (geen dubbele config-entry).
@@ -88,3 +111,5 @@ Werk bij via HACS, controleer de configuratie en herstart. Voeg vervolgens via I
 ## 1.1.3 – Installatie en onderhoud
 
 Update via HACS, controleer configuratie en herstart. De bestaande beheer-entry blijft behouden. Open Apparaten & diensten → OmniBattery Tools → Configureren. Start het installatieplan alleen wanneer je de dashboardupdate wilt toepassen; onderhoud verandert het dashboard niet. De apparaatpagina toont live actiestatus en de laatste resultaten, en het optiesmenu heeft een statusverversing. Dubbele verzoeken worden samengevoegd en andere acties wachten op elkaar. Dashboard herstellen en oude bestanden archiveren via de fysieke knop vereisen tweemaal drukken binnen 30 seconden. In het optiesmenu bevestig je de actie via het formulier. Bestaande YAML-packages niet verwijderen. Centrale instellingen schrijven uitsluitend bestaande helpers; geen tweede bron van tarieven. Automatische import en dashboardupdate zijn opt-in. Na een onderbreking worden acties niet automatisch opnieuw gestart. Gebruik de compacte Telefoon-badge na Dashboard bijwerken. De persoonlijke HA-weergave en live apparaatcontrole blijven nodig.
+
+</details>
