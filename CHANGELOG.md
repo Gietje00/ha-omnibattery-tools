@@ -1,6 +1,7 @@
 # 1.1.5 – Opstartreparatie Home Assistant
 
 - Herstel TypeError bij import van GridOutage: gedeelde DeviceInfo-factory in plaats van het overnemen van de door HA gewrapte _attr_device_info-property van ToolsButton.
+- Herstel een tweede runtime-conflict: de interne noodbedrijfsvlag heet _outage_enabled en overschrijft niet de ingebouwde alleen-lezen Entity.enabled-property.
 - Behoud dezelfde apparaatidentificatie, 16 beheerknoppen, vier YAML-beheersensoren en stroomstoringsentiteit. Alle bestaande archive-sensor-ID's en unique IDs blijven gelijk.
 - Releasecontrole voert aanvullend runtime-import- en entiteitsregistratietests uit met echte Home Assistant Core 2026.11.3 en Python 3.14, naast de bestaande regressietests. Geen publicatie bij mislukte tests.
 - Geen wijziging van database-indeling, historische rekenregels, tariefhelpers, opgeslagen opties, dashboard of noodacties.

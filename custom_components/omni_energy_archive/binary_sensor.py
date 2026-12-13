@@ -47,7 +47,7 @@ class GridOutage(BinarySensorEntity):
         self.worker=None
         self.lock=asyncio.Lock()
         self.last_state=None
-        self.enabled=False
+        self._outage_enabled=False
         self._attr_available=False
         self._attr_is_on=False
         self._attr_extra_state_attributes={}
@@ -147,9 +147,9 @@ class GridOutage(BinarySensorEntity):
                 for _,_,row,_,_ in self.pending:row.update(status='Overgeslagen',detail='Detectiebron gewijzigd.')
                 self.pending.clear()
                 await self.save()
-            self.enabled=bool(opt.get('outage_enabled') and source and source!=self.entity_id)
+            self._outage_enabled=bool(opt.get('outage_enabled') and source and source!=self.entity_id)
             source_state=self.source(opt)
-            signal=grid_signal(source_state.state if source_state and not source_state.attributes.get('restored') else None,signature[1]) if self.enabled and self.hass.is_running else None
+            signal=grid_signal(source_state.state if source_state and not source_state.attributes.get('restored') else None,signature[1]) if self._outage_enabled and self.hass.is_running else None
             self.last_state=signal
             soc=numeric(self.read('sensor.omnibattery_system_soc'))
             thresholds=[('level'+str(i),float(opt.get('outage_level'+str(i),default))) for i,default in ((1,50),(2,25),(3,15))]
@@ -182,7 +182,7 @@ class GridOutage(BinarySensorEntity):
                 source=self.source(opt)
                 signal=grid_signal(source.state if source and not source.attributes.get('restored') else None,opt.get('outage_when','off')) if self.hass.is_running else None
                 expected=ev!='recovery'
-                if (not opt.get('outage_enabled') or not self.enabled or tuple(self.signature)!=signature or self.machine.started!=incident
+                if (not opt.get('outage_enabled') or not self._outage_enabled or tuple(self.signature)!=signature or self.machine.started!=incident
                         or self.machine.active!=expected or signal is not expected):
                     row.update(status='Overgeslagen',detail='Netstatus of instellingen gewijzigd; geen verouderde actie.')
                     await self.save();self.publish(opt);continue
@@ -211,7 +211,7 @@ class GridOutage(BinarySensorEntity):
     def publish(self,opt):
         m=self.machine
         self._attr_is_on=m.active
-        self._attr_available=self.enabled and (m.known or m.active)
+        self._attr_available=self._outage_enabled and (m.known or m.active)
         def kwh(entity):
             s=self.hass.states.get(entity)
             v=numeric(s.state) if s else None
@@ -223,9 +223,9 @@ class GridOutage(BinarySensorEntity):
         capacity=kwh('sensor.omnibattery_system_total_energy')
         floor=self.read('number.zendure_4000_min_soc')
         hours=estimate_hours(stored,capacity,floor,load.state if load else None,load.attributes.get('unit_of_measurement') if load else None) if m.active and m.known else None
-        attrs={'enabled':self.enabled,'source':opt.get('outage_source'),'source_valid':m.known,
+        attrs={'enabled':self._outage_enabled,'source':opt.get('outage_source'),'source_valid':m.known,
             'source_state':self.read(opt.get('outage_source')),'confirmed_outage':m.active,
-            'status':'Uitgeschakeld' if not self.enabled else 'Bron onbekend; geen nieuwe acties' if not m.known else 'Herstel bevestigen' if m.active and m.candidate is False else 'Stroomstoring' if m.active else 'Storing bevestigen' if m.candidate is True else 'Netstroom beschikbaar',
+            'status':'Uitgeschakeld' if not self._outage_enabled else 'Bron onbekend; geen nieuwe acties' if not m.known else 'Herstel bevestigen' if m.active and m.candidate is False else 'Stroomstoring' if m.active else 'Storing bevestigen' if m.candidate is True else 'Netstroom beschikbaar',
             'started':m.started if m.active else None,'soc':numeric(self.read('sensor.omnibattery_system_soc')),
             'stored_kwh':stored,'estimated_hours':hours,'load_entity':load.entity_id if load else None,
             'load':load.state if load else None,'load_unit':load.attributes.get('unit_of_measurement') if load else None,
