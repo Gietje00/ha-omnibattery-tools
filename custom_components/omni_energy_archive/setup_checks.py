@@ -42,5 +42,8 @@ def checks(hass):
     entries=hass.config_entries.async_entries('omnibattery')
     configured=any((e.options.get('price_sensor',e.data.get('price_sensor'))=='sensor.omnibattery_inkoopprijs' and e.options.get('export_price_sensor',e.data.get('export_price_sensor'))=='sensor.omnibattery_terugleverprijs') for e in entries)
     add('upstream','OmniBattery prijsinstellingen',configured,'Controleer in originele OmniBattery of beide all-in tariefsensoren gekoppeld zijn. Tools past deze instellingen niet aan.',False)
+    compat=state('sensor.omni_archief_compatibiliteit')
+    add('timeline_contract','OmniBattery tijdlijncompatibiliteit',compat is not None and compat.state=='ok',
+        ('Versie '+str(compat.attributes.get('omnibattery_version') or 'onbekend')+' · '+str(compat.state)) if compat else 'Wacht op archiefcontrole.',False)
     add('outage','Stroomstoring',usable('binary_sensor.omni_tools_stroomstoring'),'Optioneel: stel een betrouwbare lokale netstatussensor in.',False)
     return out

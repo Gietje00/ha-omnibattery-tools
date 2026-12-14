@@ -5,6 +5,7 @@ from jinja2 import Environment
 import sys
 ROOT=Path(__file__).resolve().parents[1]; sys.path.insert(0,str(ROOT/'custom_components'))
 from omni_energy_archive.dashboard import patch
+from omni_energy_archive import VERSION
 BUNDLE=ROOT/'custom_components/omni_energy_archive/bundled'
 class ConfigTests(unittest.TestCase):
     def test_yaml_and_templates(self):
@@ -33,5 +34,7 @@ class ConfigTests(unittest.TestCase):
                 for x in v:walk(x)
         walk(new);self.assertGreaterEqual(count,9)
     def test_manifest(self):
-        m=json.loads((ROOT/'custom_components/omni_energy_archive/manifest.json').read_text());self.assertEqual(m['domain'],'omni_energy_archive'); self.assertEqual(m['version'],'1.1.5')
+        m=json.loads((ROOT/'custom_components/omni_energy_archive/manifest.json').read_text());self.assertEqual(m['domain'],'omni_energy_archive'); self.assertEqual(m['version'],VERSION); self.assertRegex(VERSION,r'^\d+\.\d+\.\d+
+if __name__=='__main__':unittest.main()
+)
 if __name__=='__main__':unittest.main()

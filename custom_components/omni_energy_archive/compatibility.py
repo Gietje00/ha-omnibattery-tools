@@ -1,5 +1,6 @@
 """Read-only contract diagnostics for OmniBattery 2.0.2 (timeline schema 1)."""
 import json
+from collections.abc import Mapping
 
 TESTED_VERSION = "2.0.2"
 SERIES = ("solar_actual_kwh", "consumption_actual_kwh", "solar_actual_coverage_s",
@@ -32,13 +33,13 @@ def timeline_contract(attrs):
     for group, keys in (("series", SERIES), ("operations", OPERATIONS)):
         values = attrs.get(group)
         for key in keys:
-            if not isinstance(values, dict) or not isinstance(values.get(key), (list, tuple)):
+            if not isinstance(values, Mapping) or not isinstance(values.get(key), (list, tuple)):
                 missing.append(group + "." + key)
     rows = attrs.get("extended_projection")
     fields = set()
     if isinstance(rows, (list, tuple)):
         for row in rows:
-            if isinstance(row, dict):
+            if isinstance(row, Mapping):
                 fields.update(row)
     else:
         missing.append("extended_projection")
