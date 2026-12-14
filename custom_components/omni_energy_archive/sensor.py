@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.helpers.service import async_register_admin_service
 from .coordinator import get_queue,register,auto_backup_enabled
 from .status_entities import StatusSensor, STATUS_KEYS
+from .compatibility import installed_version, timeline_contract, TESTED_VERSION
 
 _LOGGER=logging.getLogger(__name__)
 DOMAIN='omni_energy_archive'
@@ -50,7 +51,8 @@ def build_archive_sensors():
     keys=('dynamisch_met','dynamisch_zonder','vast_met','vast_zonder','besparing_accu','besparing_contract','besparing_totaal','besparing_contract_zonder','gecorrigeerd','virtueel_gecorrigeerd')
     for period in periods:
         for key in keys: add(key+'_'+period,key.replace('_',' ')+' '+period,'EUR')
-    for group in ('vandaag','dag','week','maand','jaar'):
+    add('grafiek_periode','grafiek periode','h')
+    for group in ('vandaag','dag','week','maand','jaar','cumulatief'):
         for i,key in enumerate(keys[:4]): add('grafiek_'+group+'_'+key,'grafiek '+group+' '+key,'EUR')
     for group in ('dag','maand'):
         for key in ('besparing_accu','besparing_contract_zonder','besparing_totaal'): add('grafiek_'+group+'_'+key,'grafiek '+group+' '+key,'EUR')
@@ -64,6 +66,7 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
     zone=hass.config.time_zone or 'Europe/Amsterdam'
     archive=await hass.async_add_executor_job(Archive,base/'energy.sqlite3',zone)
     sensors=build_archive_sensors()
+    upstream_version=await hass.async_add_executor_job(installed_version,Path(hass.config.path('custom_components','omnibattery','manifest.json')))
     periods=('vandaag','week','maand','jaar','totaal')
     keys=('dynamisch_met','dynamisch_zonder','vast_met','vast_zonder','besparing_accu','besparing_contract','besparing_totaal','besparing_contract_zonder','gecorrigeerd','virtueel_gecorrigeerd')
     async_add_entities(list(sensors.values())+[StatusSensor(queue,key) for key in STATUS_KEYS])
@@ -168,6 +171,7 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
             for period,p in data['periods'].items():
                 vals=p['costs']+[p[x] for x in ('saving_battery','saving_contract','saving_total','saving_contract_without','corrected','virtual_corrected')]
                 for key,val in zip(keys,vals): sensors[key+'_'+period].publish(val)
+            sensors['grafiek_periode'].publish(data['history_hours'])
             for group,points in data['graphs'].items():
                 for i,key in enumerate(keys[:4]):
                     series=[[row[0],row[i+1]] for row in points]
@@ -189,7 +193,8 @@ async def async_setup_platform(hass, config, async_add_entities, discovery_info=
             standard_solar=read_value('sensor.omnibattery_daily_solar_energy')
             projection=tl.attributes.get('extended_projection') if tl else None
             fields=sorted(projection[0]) if isinstance(projection,list) and projection and isinstance(projection[0],dict) else []
-            sensors['compatibiliteit'].publish('controleren' if missing or not pred or not pred.attributes.get('evaluation_time') else 'ok',{'missing':missing,'evaluation_time':pred.attributes.get('evaluation_time') if pred else None,'timeline_schema':tl.attributes.get('schema_version') if tl else None,'archive_tariffs':data['tariff_slots'],'projection_fields':fields,'standard_cost':standard_cost,'archive_cost':archive_cost,'cost_difference':round(archive_cost-standard_cost,4) if archive_cost is not None and standard_cost is not None else None,'standard_solar_kwh':standard_solar,'archive_solar_kwh':data['solar_today_kwh'],'archive_solar_coverage_h':data['solar_coverage_hours'],'solar_difference_kwh':round(standard_solar-data['solar_today_kwh'],4) if standard_solar is not None and data['solar_today_kwh'] is not None else None,'power_observations':data['power_observations']})
+            contract=timeline_contract(tl.attributes if tl else {})
+            sensors['compatibiliteit'].publish('controleren' if missing or contract['timeline_contract_missing'] or contract['timeline_stale'] or not pred or not pred.attributes.get('evaluation_time') else 'ok',{'omnibattery_version':upstream_version,'checked_contract_version':TESTED_VERSION,'version_matches':upstream_version==TESTED_VERSION,**contract,'missing':missing,'evaluation_time':pred.attributes.get('evaluation_time') if pred else None,'timeline_schema':tl.attributes.get('schema_version') if tl else None,'archive_tariffs':data['tariff_slots'],'projection_fields':fields,'standard_cost':standard_cost,'archive_cost':archive_cost,'cost_difference':round(archive_cost-standard_cost,4) if archive_cost is not None and standard_cost is not None else None,'standard_solar_kwh':standard_solar,'archive_solar_kwh':data['solar_today_kwh'],'archive_solar_coverage_h':data['solar_coverage_hours'],'solar_difference_kwh':round(standard_solar-data['solar_today_kwh'],4) if standard_solar is not None and data['solar_today_kwh'] is not None else None,'power_observations':data['power_observations']})
             from .checks import validate_day, timeline_totals
             today=datetime.fromtimestamp(now,archive.zone).date()
             quality={}

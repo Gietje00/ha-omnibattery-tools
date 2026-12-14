@@ -65,13 +65,13 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
                 await sensor.async_setup_platform(hass, {}, sensors.extend)
             self.assertEqual(len(buttons), 16)
             self.assertEqual(len(binary), 1)
-            self.assertEqual(len(sensors), 87)
+            self.assertEqual(len(sensors), 92)
             self.assertEqual({e.entity_id for e in buttons},
                              {"button.omni_tools_" + a.key for a in ACTIONS})
             self.assertEqual({e.entity_id for e in sensors if isinstance(e, StatusSensor)},
                              {"sensor.omni_tools_" + key for key in STATUS_KEYS})
             archive = [e for e in sensors if isinstance(e, sensor.ArchiveSensor)]
-            self.assertEqual(len(archive), 83)
+            self.assertEqual(len(archive), 88)
             self.assertEqual({e.entity_id for e in archive},
                              {"sensor.omni_archief_" + k for k in sensor.build_archive_sensors()})
             entities = buttons + binary + sensors

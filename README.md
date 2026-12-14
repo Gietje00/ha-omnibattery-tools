@@ -1,4 +1,8 @@
-# OmniBattery Tools 1.1.4 (releasekandidaat)
+# OmniBattery Tools 1.1.6 (releasekandidaat)
+
+## Update voor OmniBattery 2.0.2
+
+De vier nieuwe cumulatieve grafieksensoren lezen de volledige bestaande database. Oudere dagen worden per dag opgeteld, vandaag per vijf minuten. De dynamische grafiek op een bestaand ApexCharts-dashboard vereist daarnaast [Config Template Card](https://github.com/iantrich/config-template-card) (HACS → Dashboard). Installeer deze kaart vóór **Dashboard bijwerken**; herlaad de frontend. De native standaarddashboardinstallatie blijft zonder deze afhankelijkheid. Als automatisch dashboardbeheer aanstaat kan de grafiek al na een herstart verschijnen; installeer de kaart en herlaad de frontend als de custom card ontbreekt. De oude dag-, week- en maandgrafieken en historische gegevens blijven behouden. De diagnose controleert het gepubliceerde tijdlijncontract van OmniBattery 2.0.2, zonder de originele integratie te wijzigen.
 
 Aanvulling op OmniBattery. Domein `omni_energy_archive` blijft behouden. Originele integratie en historische rekenregels blijven ongemoeid.
 

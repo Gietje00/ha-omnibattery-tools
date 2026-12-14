@@ -109,7 +109,10 @@ def refine_v3(cfg):
                 *[action(n,i,k) for n,i,k in [('Dashboardvoorstel','mdi:file-document-edit','prepare_dashboard'),('Dashboard bijwerken','mdi:update','apply_dashboard'),('Dashboard herstellen','mdi:history','restore_dashboard'),('Back-up maken','mdi:database-lock','backup'),('Historie importeren','mdi:database-import','import_history'),('Herberekenen','mdi:calculator','recalculate'),('CSV exporteren','mdi:file-delimited','export_csv'),('Bestanden controleren','mdi:folder-check','check_files'),('Zonnefallback verversen','mdi:weather-sunny','refresh_solar')]]]))
     diagnose=next((v for v in views if v.get('path')=='diagnostiek' and v.get('type')=='sections'),None)
     if diagnose:
-        replace_section(diagnose,section([heading('OmniBattery Tools · meetkwaliteit','mdi:check-decagram'),markdown("""{% set t='sensor.omni_archief_tariefcontrole' %}**Tarieven:** {{ states(t) }} — {{ state_attr(t,'uitleg') or 'Wacht op controle.' }}
+        replace_section(diagnose,section([heading('OmniBattery Tools · meetkwaliteit','mdi:check-decagram'),markdown("""{% set c='sensor.omni_archief_compatibiliteit' %}**OmniBattery:** {{ state_attr(c,'omnibattery_version') or 'Onbekend' }} · gecontroleerd contract: {{ state_attr(c,'checked_contract_version') or '–' }}.
+{% if state_attr(c,'timeline_contract_missing') %}**Tijdlijnvelden ontbreken:** {{ state_attr(c,'timeline_contract_missing')|join(', ') }}.{% endif %}
+{% if state_attr(c,'timeline_stale') %}Tijdlijn verouderd; prognose niet gebruiken.{% endif %}
+{% set t='sensor.omni_archief_tariefcontrole' %}**Tarieven:** {{ states(t) }} — {{ state_attr(t,'uitleg') or 'Wacht op controle.' }}
 {% set m='sensor.omni_archief_meetcontrole' %}
 **Kostenverschil:** {{ state_attr(m,'cost_difference') }} EUR · **Zonverschil:** {{ state_attr(m,'solar_difference_kwh') }} kWh
 {% set v=state_attr(m,'virtual_solar_surplus') or {} %}**Gemeten PV-overschot vandaag:** {{ v.get('kwh','Onbekend') }} kWh · {{ v.get('coverage_h','–') }} uur dekking.

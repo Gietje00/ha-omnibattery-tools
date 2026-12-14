@@ -1,3 +1,11 @@
+# 1.1.6 – OmniBattery 2.0.2 en cumulatieve kostenhistorie
+
+- Nieuwe grafieksensoren voor de vier scenario’s vanaf de eerste archiefmeting: geen limiet van 90 dagen; historische dagen op dagbasis en vandaag per vijf minuten. Meetgaten blijven zichtbaar; bestaande rekenregels, database, brongegevens en entity-ID's blijven behouden.
+- Bestaande ApexCharts-dashboards: beide vier-scenariografieken onder Cumulatieve stroomkosten vandaag. De all-history grafiek gebruikt Config Template Card voor automatisch meegroeiend bereik; installeer deze frontendkaart via HACS indien nodig. Geen automatische installatie van frontendkaarten.
+- Bescherm de vernieuwde Vandaag/Morgen-grafieken tegen oudere dashboardpatches. Native dashboards blijven zonder extra frontend-afhankelijkheden.
+- Read-only compatibiliteitsdiagnose voor OmniBattery 2.0.2: versie, kwartierschema, gebruikte tijdlijnvelden, veroudering en optionele prognosevelden; geen verandering aan echte accuregeling.
+- Regressietests voor meer dan 90 dagen, meetgaten, dubbele dagtelling, cumulatieve totalen, dashboardvolgorde/idempotentie en HA-entiteitsregistratie. Live installatie en gebruikersdatabase zijn niet onderdeel van CI.
+
 # 1.1.5 – Opstartreparatie Home Assistant
 
 - Herstel TypeError bij import van GridOutage: gedeelde DeviceInfo-factory in plaats van het overnemen van de door HA gewrapte _attr_device_info-property van ToolsButton.

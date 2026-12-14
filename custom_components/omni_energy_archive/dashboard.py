@@ -65,13 +65,16 @@ def patch(cfg, phone_path='/dashboard-telefoon/0'):
             for group in all_cards(view):
                 for i,c in enumerate(group):
                     if isinstance(c,dict) and c.get('type')=='custom:apexcharts-card' and str(c.get('header',{}).get('title','')).startswith('Zon & verbruik'):
-                        group[i]=dict(copy.deepcopy(hourly),**({'grid_options':c['grid_options']} if 'grid_options' in c else {})); notes.append('Vandaag: uurcurve vervangen')
+                        series=c.get('series',[])
+                        modern=len(series)==4 and all('actual_coverage_s' in str(x.get('data_generator','')) or 'forecast_kwh' in str(x.get('data_generator','')) for x in series)
+                        if not modern:
+                            group[i]=dict(copy.deepcopy(hourly),**({'grid_options':c['grid_options']} if 'grid_options' in c else {})); notes.append('Vandaag: uurcurve vervangen')
         if name=='morgen':
             group=cards(view)
             if not exists(view,'Accupercentage · gepland'):
                 c=chart('Accupercentage · gepland',SENSOR,SOC_JS,'#65a30d');c['apex_config']['yaxis']={'min':0,'max':100};group.append(c)
                 notes.append('Morgen: SOC-curve toegevoegd; alleen bekende gepubliceerde waarden')
-            if not exists(view,'Accuacties · geplande netlaadkwartieren') and not exists(view,'Accuacties · morgen'):
+            if not exists(view,'Accuacties') and not exists(view,'Accuacties · geplande netlaadkwartieren') and not exists(view,'Accuacties · morgen'):
                 c=chart('Accuacties · geplande netlaadkwartieren','binary_sensor.omnibattery_predictive_charging_active',GRID_JS,'#16a34a','column');c['apex_config']['yaxis']={'min':0,'max':1,'show':False};group.append(c)
                 notes.append('Morgen: netlaadkwartieren uit selected_hours; geen verzonnen ontlaadplanning')
             if not exists(view,'Accuacties · geplande energie'):
@@ -91,6 +94,13 @@ def patch(cfg, phone_path='/dashboard-telefoon/0'):
     else:
         from dashboard_v3 import refine_v3
     cfg=refine_v3(cfg)
+    if __package__:
+        from .dashboard_history import refine_history
+    else:
+        from dashboard_history import refine_history
+    cfg=refine_history(cfg)
+    if exists(cfg,'Cumulatieve kosten sinds installatie · 4 scenario’s'):
+        notes.append('Kosten: vier scenario’s sinds eerste archiefmeting; Config Template Card vereist voor dynamisch bereik.')
     # report any complex JS, markdown, conditional or action references left untouched
     raw=json.dumps(cfg,ensure_ascii=False)
     for key in (*MISSING,*REMOVED):

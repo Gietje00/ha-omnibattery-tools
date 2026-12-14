@@ -60,9 +60,11 @@ def refine(cfg,phone_path,notes,soc_js,flow_js):
                     c['entities']=items
                 title=c.get('header',{}).get('title','')
                 if path=='morgen' and title=='Accupercentage · gepland':
-                    c['series'][0].update(data_generator=soc_js,unit='%',name='Gepland SOC',stroke_dash=4)
+                    if c.get('series') and 'points.has(lo)' not in c['series'][0].get('data_generator',''):
+                        c['series'][0].update(data_generator=soc_js,unit='%',name='Gepland SOC',stroke_dash=4)
                 if path=='morgen' and title=='Accuacties · geplande energie':
-                    for s,k in zip(c['series'],('grid_to_battery_kwh','solar_to_battery_kwh','discharge_from_battery_kwh')):s['data_generator']=flow_js(k)
+                    for s,k in zip(c['series'],('grid_to_battery_kwh','solar_to_battery_kwh','discharge_from_battery_kwh')):
+                        if 'byStart' not in s.get('data_generator',''):s['data_generator']=flow_js(k)
                 if path=='morgen' and title in ('Accuacties · geplande netlaadkwartieren','Accuacties · morgen'):
                     c['header']['title']='Accuacties · morgen'
                     c['series']=[{'entity':TIMELINE,'name':label,'color':color,'type':'area','curve':'stepline','stroke_width':0,'extend_to':False,'data_generator':action_js(k),'show':{'legend_value':False,'in_header':False}} for k,label,color in [('grid','Netladen','#1aaa72'),('solar','Zonneladen','#eab308'),('discharge','Ontladen','#3b82f6'),('idle','Vasthouden / stilstand','#f59e0b'),('floor','Minimum SOC','#64748b'),('mixed','Meerdere acties','#a855f7')]]

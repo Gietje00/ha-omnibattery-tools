@@ -1,6 +1,6 @@
 """OmniBattery Tools – YAML archive plus optional config-entry management device."""
 DOMAIN = "omni_energy_archive"
-VERSION = "1.1.5"
+VERSION = "1.1.6"
 
 
 async def async_setup(hass, config):

@@ -10,6 +10,7 @@ from dataclasses import dataclass, asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
+from .history import cumulative_points, graph_hours
 
 LEDGER = 'sensor.omnibattery_kosten_logboek'
 PRICE_IDS = ('sensor.omnibattery_inkoopprijs','sensor.omnibattery_terugleverprijs')
@@ -243,7 +244,7 @@ class Archive:
             first,last,count=db.execute('SELECT min(ts),max(ts),count(*) FROM samples').fetchone()
             # Daily aggregate, historical summaries independent of HA retention.
             columns='sum(actual),sum(no_battery),sum(fixed_virtual),sum(fixed_no),sum(actual_stock),sum(virtual_stock),sum(seconds),sum(missing),sum(CASE WHEN actual_stock IS NULL THEN seconds ELSE 0 END),sum(reset)'
-            daily_rows=list(db.execute('SELECT day,'+columns+' FROM results GROUP BY day ORDER BY day'))
+            daily_rows=list(db.execute('SELECT day,'+columns+',min(start),max(end) FROM results GROUP BY day ORDER BY day'))
             def totals(lower=None, upper=None):
                 rows=[r[1:] for r in daily_rows if (lower is None or r[0]>=lower) and (upper is None or r[0]<=upper)]
                 return tuple(sum(values) if values else None for i in range(10) for values in [[r[i] for r in rows if r[i] is not None]])
@@ -257,15 +258,16 @@ class Archive:
             # Graphs: period sums, null on gaps; UTC timestamps avoid DST ambiguity.
             graphs={k:[] for k in ('vandaag','dag','week','maand','jaar')}
             cum=[0.0]*4
-            for bucket,end,*row in db.execute('SELECT CAST(start/300 AS INTEGER)*300,max(end),'+columns+' FROM results WHERE day=? GROUP BY 1 ORDER BY 1',(today.isoformat(),)):
-                r=result(row)
+            today_rows=list(db.execute('SELECT CAST(start/300 AS INTEGER)*300,max(end),'+columns+',min(start) FROM results WHERE day=? GROUP BY 1 ORDER BY 1',(today.isoformat(),)))
+            for bucket,end,*row in today_rows:
+                r=result(row[:10])
                 if r['hours']:
                     cum=[x+y for x,y in zip(cum,row[:4])]; graphs['vandaag'].append([int(min(end,now)*1000),*[round(x,3) for x in cum]])
                 else: graphs['vandaag'].append([int(min(end,bucket+300,now)*1000),None,None,None,None])
             # Day/month/year summaries use local dates; week aggregates in Python (ISO weeks).
             daily={}
             for day,*row in daily_rows:
-                r=result(row); daily[day]=r['costs'] if r['hours'] else [None]*4
+                r=result(row[:10]); daily[day]=r['costs'] if r['hours'] else [None]*4
             for group in ('dag','week','maand','jaar'):
                 bins={}
                 for day,vals in daily.items():
@@ -276,6 +278,7 @@ class Archive:
                         if x is not None: bins[key][i]=(bins[key][i] or 0)+x
                 limit={'dag':90,'week':52,'maand':36,'jaar':10}[group]
                 graphs[group]=[[int(k.replace(tzinfo=self.zone).timestamp()*1000),*[round(x,3) if x is not None else None for x in v]] for k,v in sorted(bins.items())[-limit:]]
+            graphs['cumulatief']=cumulative_points(first,daily_rows,today_rows,today.isoformat(),now)
             solar_today=0.0; solar_seconds=0.0
             day_start=datetime.combine(today,datetime.min.time(),tzinfo=self.zone).timestamp()
             previous=None
@@ -287,7 +290,7 @@ class Archive:
                     if good and previous[2] is not None:
                         elapsed=max(0,row[0]-max(previous[0],day_start));solar_today+=previous[2]*elapsed/3600;solar_seconds+=elapsed
                 previous=row
-            return {'solar_today_kwh':round(solar_today,4) if solar_seconds else None,'solar_coverage_hours':round(solar_seconds/3600,3),'periods':periods,'graphs':graphs,'first':first,'last':last,'count':count,'migration':self.get(db,'migration',{}),'backup':self.get(db,'backup'), 'export':self.get(db,'export'), 'virtual_soc':round(self.get(db,'virtual_energy',0)/self.get(db,'settings',{'capacity':8})['capacity']*100,2),'tariff_slots':db.execute('SELECT count(*) FROM tariff_slots').fetchone()[0], 'power_observations':db.execute('SELECT count(*) FROM power_observations').fetchone()[0], 'size_bytes':sum(p.stat().st_size for p in (self.path,Path(str(self.path)+'-wal')) if p.exists())}
+            return {'solar_today_kwh':round(solar_today,4) if solar_seconds else None,'solar_coverage_hours':round(solar_seconds/3600,3),'periods':periods,'graphs':graphs,'history_hours':graph_hours(first,now),'first':first,'last':last,'count':count,'migration':self.get(db,'migration',{}),'backup':self.get(db,'backup'), 'export':self.get(db,'export'), 'virtual_soc':round(self.get(db,'virtual_energy',0)/self.get(db,'settings',{'capacity':8})['capacity']*100,2),'tariff_slots':db.execute('SELECT count(*) FROM tariff_slots').fetchone()[0], 'power_observations':db.execute('SELECT count(*) FROM power_observations').fetchone()[0], 'size_bytes':sum(p.stat().st_size for p in (self.path,Path(str(self.path)+'-wal')) if p.exists())}
     def measurement_checks(self, now):
         from .checks import gap_episodes
         day=datetime.fromtimestamp(now,self.zone).replace(hour=0,minute=0,second=0,microsecond=0).timestamp()
