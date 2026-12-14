@@ -34,7 +34,5 @@ class ConfigTests(unittest.TestCase):
                 for x in v:walk(x)
         walk(new);self.assertGreaterEqual(count,9)
     def test_manifest(self):
-        m=json.loads((ROOT/'custom_components/omni_energy_archive/manifest.json').read_text());self.assertEqual(m['domain'],'omni_energy_archive'); self.assertEqual(m['version'],VERSION); self.assertRegex(VERSION,r'^\d+\.\d+\.\d+
-if __name__=='__main__':unittest.main()
-)
+        m=json.loads((ROOT/'custom_components/omni_energy_archive/manifest.json').read_text());self.assertEqual(m['domain'],'omni_energy_archive'); self.assertEqual(m['version'],VERSION); self.assertRegex(VERSION,r'^\d+\.\d+\.\d+$')
 if __name__=='__main__':unittest.main()
