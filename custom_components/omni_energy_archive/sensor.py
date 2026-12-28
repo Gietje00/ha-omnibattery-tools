@@ -18,11 +18,17 @@ from homeassistant.util import dt as dt_util
 from homeassistant.helpers.service import async_register_admin_service
 from .coordinator import get_queue,register,auto_backup_enabled
 from .status_entities import StatusSensor, STATUS_KEYS
+from .live_sensors import LiveSensor, SENSORS
 from .compatibility import installed_version, timeline_contract, TESTED_VERSION
 
 _LOGGER=logging.getLogger(__name__)
 DOMAIN='omni_energy_archive'
 PLATFORM_SCHEMA=SENSOR_PLATFORM_SCHEMA
+
+async def async_setup_entry(hass, entry, async_add_entities):
+    """Load live readings even before the optional YAML archive has started."""
+    async_add_entities([LiveSensor(key) for key in SENSORS])
+
 
 class ArchiveSensor(SensorEntity):
     _attr_should_poll=False

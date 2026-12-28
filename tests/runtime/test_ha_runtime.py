@@ -19,6 +19,10 @@ from custom_components.omni_energy_archive import DOMAIN, VERSION
 from custom_components.omni_energy_archive import button, binary_sensor, sensor
 from custom_components.omni_energy_archive.device import management_device_info
 from custom_components.omni_energy_archive.management import ACTIONS
+from custom_components.omni_energy_archive.live_power import (
+    AC_IN, AC_OUT, CELL, CHARGE, DISCHARGE, PACK, PV_SOURCE, SOC, STATUS,
+)
+from custom_components.omni_energy_archive.live_sensors import LiveSensor
 from custom_components.omni_energy_archive.queue import ActionQueue
 from custom_components.omni_energy_archive.status_entities import StatusSensor, STATUS_KEYS
 
@@ -74,7 +78,13 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(archive), 88)
             self.assertEqual({e.entity_id for e in archive},
                              {"sensor.omni_archief_" + k for k in sensor.build_archive_sensors()})
-            entities = buttons + binary + sensors
+            live = []
+            await sensor.async_setup_entry(hass, entry, live.extend)
+            self.assertEqual({e.entity_id for e in live}, {CHARGE, DISCHARGE, STATUS})
+            for entity in live:
+                self.assertIsInstance(entity, LiveSensor)
+                self.assertEqual(entity.device_info.identifiers, {(DOMAIN, "management")})
+            entities = buttons + binary + sensors + live
             self.assertEqual(len({e.entity_id for e in entities}), len(entities))
             self.assertEqual(len({e.unique_id for e in entities}), len(entities))
             self.assertTrue(hass.services.has_service(DOMAIN, "simulate_outage"))
@@ -84,6 +94,47 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(binary[0].is_on)
             # The isolated core never started; no startup import or device action.
             await hass.async_block_till_done()
+
+    async def test_live_sensor_updates_and_unavailable(self):
+        with tempfile.TemporaryDirectory() as root:
+            hass = HomeAssistant(root)
+            pv = "sensor.kwh_meter_productievermogen"
+            for key, value in [(PACK, 0), (SOC, 97), (AC_IN, 0), (AC_OUT, 525), (pv, 525)]:
+                hass.states.async_set(key, str(value), {"unit_of_measurement": "%" if key == SOC else "W"})
+            live = {}
+            for key in (STATUS, CHARGE, DISCHARGE):
+                entity = live[key] = LiveSensor(key)
+                entity.hass = hass
+                entity.async_write_ha_state = Mock()
+                await entity.async_added_to_hass()
+                self.addCleanup(entity._detach)
+
+            def values():
+                return tuple(live[key].native_value for key in (STATUS, CHARGE, DISCHARGE))
+
+            self.assertEqual(values(), ("Accu omzeild", 0, 0))
+            self.assertEqual(live[STATUS].extra_state_attributes["vermogen_w"], 525)
+            hass.states.async_set(PV_SOURCE, "sensor.other_solar")
+            await hass.async_block_till_done()
+            self.assertEqual(values(), ("In rust", 0, 0))
+            hass.states.async_set("sensor.other_solar", "0.53", {"unit_of_measurement": "kW"})
+            await hass.async_block_till_done()
+            self.assertEqual(live[STATUS].extra_state_attributes["vermogen_w"], 530)
+            for power, expected in [("-150", ("Ontladen", 0, 150)), ("200", ("Laden", 200, 0)),
+                                    ("unavailable", (None, None, None))]:
+                hass.states.async_set(PACK, power, {"unit_of_measurement": "W"})
+                await hass.async_block_till_done()
+                self.assertEqual(values(), expected)
+            self.assertFalse(any(entity.available for entity in live.values()))
+            hass.states.async_set(CELL, "0.1", {"unit_of_measurement": "kW"})
+            await hass.async_block_till_done()
+            self.assertEqual(values(), ("Laden", 100, 0))
+            self.assertTrue(all(entity.available for entity in live.values()))
+            for entity in live.values():
+                entity._detach()
+            hass.states.async_set(PACK, "0", {"unit_of_measurement": "W"})
+            await hass.async_block_till_done()
+            self.assertEqual(values(), ("Laden", 100, 0))
 
     async def test_live_status_properties(self):
         q = ActionQueue(AsyncMock())

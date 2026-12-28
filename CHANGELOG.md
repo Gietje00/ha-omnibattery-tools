@@ -1,3 +1,11 @@
+# 1.1.7 – Live accuvermogen en doorvoer van zonne-energie
+
+- Het overzicht en de Home-tegel tonen **Accu omzeild** bij zonneproductie en AC-doorvoer met stilstaande cellen, ook bij 97% lading. Tijdens echt laden en ontladen zie je het vermogen van de cellen.
+- Drie nieuwe, alleen-lezen sensoren voor accustatus, laden en ontladen. Ontbrekende metingen blijven herkenbaar. De sensoren volgen wijzigingen van de ingestelde PV-bron.
+- Nieuwe en bestaande dashboards gebruiken dezelfde logica. Kies na de herstart **Beheer → Dashboard bijwerken** als automatisch bijwerken uitstaat. De statusregel, de twee live accutegels en de weergave onder Stroomstoring zijn bijgewerkt. Een bestaande eigen cumulatieve ApexCharts-berekening blijft behouden.
+- De optionele [Home-tegel](https://github.com/Gietje00/ha-omnibattery-tools/blob/v1.1.7/examples/OmniBattery-tegel.yaml) toont een bewegende balk. Tools wijzigt je telefoondashboard niet.
+- De accuregeling, P1-meting, tarieven, planning, noodacties en historische meetgegevens blijven gelijk.
+
 # 1.1.6 – OmniBattery 2.0.2 en cumulatieve kostenhistorie
 
 - Nieuwe grafieksensoren voor de vier scenario’s vanaf de eerste archiefmeting: geen limiet van 90 dagen; historische dagen op dagbasis en vandaag per vijf minuten. Meetgaten blijven zichtbaar; bestaande rekenregels, database, brongegevens en entity-ID's blijven behouden.

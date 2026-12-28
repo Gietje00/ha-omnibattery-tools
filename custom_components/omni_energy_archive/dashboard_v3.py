@@ -1,5 +1,8 @@
 """Native onboarding and outage views. Only managed sections are replaced."""
-from copy import deepcopy
+if __package__:
+    from .dashboard_live import refine_live
+else:
+    from dashboard_live import refine_live
 DOMAIN='omni_energy_archive'
 STATUS='sensor.omni_tools_'
 OUTAGE='binary_sensor.omni_tools_stroomstoring'
@@ -131,7 +134,8 @@ De controle wijzigt geen historische waarden. Gebruik gelijke meetperioden en co
         if not sections:sections.append(section([]))
         g=sections[0].setdefault('cards',[])
         if not any(x.get('card',{}).get('title')=='Installatie OmniBattery Tools' for x in g if isinstance(x,dict)):g.insert(0,card)
-    return cfg
+    return refine_live(cfg)
+
 def default_dashboard():
     """Fresh, dependency-free native dashboard. Existing dashboards are patched, not replaced."""
     live=['sensor.omnibattery_system_soc','sensor.omnibattery_system_stored_energy','sensor.omnibattery_home_consumption','sensor.omnibattery_system_charge_power','sensor.omnibattery_system_discharge_power','sensor.omnibattery_inkoopprijs','sensor.omnibattery_terugleverprijs']

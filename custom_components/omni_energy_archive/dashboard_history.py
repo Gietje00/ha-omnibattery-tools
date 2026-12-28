@@ -51,6 +51,12 @@ def refine_history(cfg):
         if view.get("path") != "besparing":
             continue
         groups = [s.get("cards", []) for s in view.get("sections", [])] if view.get("type") == "sections" else [view.get("cards", [])]
+        # A customised stand-alone chart already computes its series. Keep it
+        # and avoid introducing a frontend dependency on a live display update.
+        if any(title(c) == TOTAL and c.get("type") == "custom:apexcharts-card"
+               and (c.get("all_series_config") or {}).get("data_generator")
+               for group in groups for c in group):
+            continue
         today = next((c for g in groups for c in g if title(c) == TODAY and c.get("type") == "custom:apexcharts-card"), None)
         if today is None:
             continue

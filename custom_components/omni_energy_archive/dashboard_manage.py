@@ -5,6 +5,7 @@ from .maintenance import atomic,migrate,archive_old_files
 from .dashboard import patch,find_phone_path
 from .dashboard_bootstrap import ensure_dashboard,managed_path,PATH
 from .dashboard_v3 import refine_v3
+from .live_power import CHARGE, DISCHARGE, STATUS
 def fingerprint(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
 def validate_config(value):
@@ -72,6 +73,8 @@ async def manage(hass,operation):
         validate_config(new)
         required=['sensor.omni_tools_'+x for x in ('actie','stappenplan','geschiedenis','installatie')]
         required.append('binary_sensor.omni_tools_stroomstoring')
+        rendered = json.dumps(new)
+        required.extend(key for key in (STATUS, CHARGE, DISCHARGE) if key in rendered)
         missing=[x for x in required if hass.states.get(x) is None]
         if missing:raise RuntimeError('Dashboard niet gewijzigd; ontbrekende entiteiten: '+', '.join(missing)+'. Controleer integratie en herstart.')
         if new==current:return {'message':'Dashboard al actueel'}

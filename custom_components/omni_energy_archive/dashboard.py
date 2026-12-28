@@ -99,10 +99,12 @@ def patch(cfg, phone_path='/dashboard-telefoon/0'):
     else:
         from dashboard_history import refine_history
     cfg=refine_history(cfg)
-    if exists(cfg,'Cumulatieve kosten sinds installatie · 4 scenario’s'):
+    if exists(cfg, 'sensor.omni_archief_grafiek_periode') and exists(cfg,'Cumulatieve kosten sinds installatie · 4 scenario’s'):
         notes.append('Kosten: vier scenario’s sinds eerste archiefmeting; Config Template Card vereist voor dynamisch bereik.')
     # report any complex JS, markdown, conditional or action references left untouched
     raw=json.dumps(cfg,ensure_ascii=False)
+    if 'sensor.omni_tools_accustatus' in raw:
+        notes.append('Live energiestromen gebruiken celvermogen. Doorgegeven zon wordt apart getoond.')
     for key in (*MISSING,*REMOVED):
         if key in raw:notes.append('HANDMATIG NAKIJKEN: '+key+' (complexe verwijzing)')
     return cfg,notes

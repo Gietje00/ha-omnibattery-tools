@@ -1,4 +1,25 @@
-# OmniBattery Tools 1.1.6 (releasekandidaat)
+# OmniBattery Tools 1.1.7 (releasekandidaat)
+
+## Actueel accuvermogen en zonne-energie
+
+De live weergave onderscheidt de accucellen van de uitgang van de omvormer. Bij 97% lading, 525 W zon, 525 W AC-uitgang, 0 W AC-ingang en 0 W celvermogen zie je **☀️ Accu omzeild · 525 W zon**. Beide accutegels tonen dan 0 W. Leveren de cellen 150 W extra, dan verschijnt **Ontladen · 150 W**.
+
+1. Werk **OmniBattery Tools** bij en herstart Home Assistant. Controleer of de integratie onder **Apparaten & diensten** actief is. De beheersintegratie registreert de drie nieuwe sensoren automatisch. Je hoeft geen packages opnieuw te installeren.
+2. Bij een nieuwe installatie maakt Tools een standaarddashboard met ingebouwde kaarten zodra de integratie start en er nog geen dashboard op dit pad bestaat. Bij een bestaand dashboard kies je **Beheer → Dashboard bijwerken**. De optie **Dashboard automatisch bijwerken per versie** doet dit automatisch bij de periodieke controle. Tools bewaart eerst een herstelkopie.
+3. De update herkent het oorspronkelijke statusblok onder Zendure Energiecentrum en de tegels **Accu laden** en **Accu ontladen** onder **Live energiestromen**. Zelfgeschreven statuslogica blijft staan. **Dashboardvoorstel** geeft de mogelijkheid om de wijziging vooraf te bekijken.
+4. De [losse Home-tegel](examples/OmniBattery-tegel.yaml) gebruikt dezelfde status via `custom:button-card`. Vervang desgewenst alleen de YAML van de bestaande tegel. Het lichtstreepje beweegt naar rechts bij laden en naar links bij ontladen. Bij rust, doorvoer, vasthouden of onbekende waarden staat de balk stil. Het telefoondashboard valt buiten het automatische beheer.
+
+| Sensor | Weergave |
+| --- | --- |
+| `sensor.omni_tools_accustatus` | Laden, Ontladen, Accu omzeild, Vasthouden of In rust. Het attribuut `vermogen_w` toont bij doorvoer de zonopbrengst en bij laden of ontladen het accuvermogen. |
+| `sensor.omni_tools_accu_laden` | Vermogen naar de cellen in W |
+| `sensor.omni_tools_accu_ontladen` | Vermogen uit de cellen in W |
+
+De weergave is afgestemd op één Zendure met direct aangesloten panelen. Tools gebruikt eerst `sensor.zendure_4000_battery_power` en anders `sensor.omnibattery_system_battery_cell_power`. Positief betekent laden. Tot en met 10 W in beide richtingen geldt als rust. Zonder geldige celmeting zijn de vermogens niet beschikbaar. De afzonderlijke Home-tegel en het dashboard leiden de omzeiling af uit dezelfde metingen. Er is geen vaste SOC-grens of direct uitgelezen bypass-vlag.
+
+Bij een geldige SOC en een stilstaande accu telt een zonneproductie boven 10 W in combinatie met een AC-uitgang boven 10 W en 0–10 W AC-ingang als doorvoer. Tools gebruikt de ingestelde PV-bron en kan bij een ontbrekende meting terugvallen op de zonneproductie van Zendure. W en kW worden ondersteund. Als alle panelen via de PV-ingangen van de Zendure lopen, laat je in **OmniBattery** de optionele externe zonneproductiesensor leeg. In **Tools** kan de PV-bron voor dezelfde panelen ingevuld blijven. Het huisverbruik blijft afkomstig van OmniBattery. De regeling, noodacties, kosten en bestaande meetgeschiedenis blijven ongewijzigd.
+
+De grafiek voor cumulatieve kosten behoudt een bestaande eigen berekening in ApexCharts. Alleen een dynamische kaart met `custom:config-template-card` vereist de hieronder genoemde extra frontendkaart.
 
 ## Update voor OmniBattery 2.0.2
 
